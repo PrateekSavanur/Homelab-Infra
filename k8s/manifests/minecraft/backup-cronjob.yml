@@ -1,0 +1,64 @@
+# Nightly world backup → HDD on the media node. Flushes the world via RCON first
+# (save-off / save-all flush), tars /data minus caches, then re-enables saving. Keeps 14 days.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: minecraft-backup
+  namespace: minecraft
+spec:
+  schedule: "0 4 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          nodeSelector:
+            storage-type: media
+          containers:
+            - name: backup
+              image: itzg/minecraft-server:2026.11.0-java25
+              command: ["/bin/bash", "-c"]
+              args:
+                - |
+                  set -euo pipefail
+                  pw=$(sed -n 's/^rcon.password=//p' /data/server.properties)
+                  rc() { rcon-cli --host minecraft-rcon --port 25575 --password "$pw" "$@"; }
+                  rc save-off; rc "save-all flush"; sleep 5
+                  trap 'rc save-on' EXIT
+                  ts=$(date +%Y%m%d-%H%M%S)
+                  tar -czf "/backup/minecraft-$ts.tar.gz" -C /data \
+                    --exclude=./libraries --exclude=./cache --exclude=./versions --exclude='./*.jar' .
+                  find /backup -name 'minecraft-*.tar.gz' -mtime +14 -delete
+                  ls -lh /backup | tail -3
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+                  readOnly: true
+                - name: backup
+                  mountPath: /backup
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: minecraft-data
+            - name: backup
+              hostPath:
+                path: /mnt/media/backups/minecraft
+                type: DirectoryOrCreate
+---
+# In-cluster only (ClusterIP) — RCON is never exposed on the LAN.
+apiVersion: v1
+kind: Service
+metadata:
+  name: minecraft-rcon
+  namespace: minecraft
+spec:
+  selector:
+    app: minecraft
+  ports:
+    - name: rcon
+      port: 25575
+      targetPort: 25575

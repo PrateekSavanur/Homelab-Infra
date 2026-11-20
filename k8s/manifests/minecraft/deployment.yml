@@ -1,0 +1,82 @@
+# Minecraft Java server (Paper) — https://docker-minecraft-server.readthedocs.io
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minecraft
+  namespace: minecraft
+  labels:
+    app: minecraft
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: minecraft
+  strategy:
+    type: Recreate          # one world, one server — never two pods on the same volume
+  template:
+    metadata:
+      labels:
+        app: minecraft
+    spec:
+      nodeSelector:
+        storage-type: media
+      terminationGracePeriodSeconds: 60   # let the server save the world on shutdown
+      containers:
+        - name: minecraft
+          image: itzg/minecraft-server:2026.11.0-java25
+          ports:
+            - name: minecraft
+              containerPort: 25565
+          env:
+            - name: EULA
+              value: "TRUE"
+            - name: TYPE
+              value: "PAPER"
+            - name: VERSION
+              value: "26.3"
+            - name: MEMORY
+              value: "4G"
+            - name: USE_AIKAR_FLAGS
+              value: "true"
+            - name: MOTD
+              value: "Homelab Minecraft"
+            - name: DIFFICULTY
+              value: "normal"
+            - name: MAX_PLAYERS
+              value: "10"
+            - name: VIEW_DISTANCE
+              value: "12"
+            - name: SIMULATION_DISTANCE
+              value: "10"
+            - name: ONLINE_MODE
+              value: "true"
+            - name: TZ
+              value: "Asia/Kolkata"
+          resources:
+            requests:
+              cpu: "1"
+              memory: "4608Mi"
+            limits:
+              cpu: "3"
+              memory: "5632Mi"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          startupProbe:
+            exec:
+              command: ["mc-health"]
+            periodSeconds: 10
+            failureThreshold: 60        # first boot downloads Paper + generates the world
+          livenessProbe:
+            exec:
+              command: ["mc-health"]
+            periodSeconds: 30
+            failureThreshold: 5
+          readinessProbe:
+            exec:
+              command: ["mc-health"]
+            periodSeconds: 10
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: minecraft-data
