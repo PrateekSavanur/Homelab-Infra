@@ -1,0 +1,36 @@
+---
+# Creates the Secrets the chartdeck workloads read (the app itself is deployed by ArgoCD from the
+# chartdeck repo's deploy/homelab overlay). Values are random and generated on the node the first
+# time only: re-running never rotates them, because the database password is baked into the
+# TimescaleDB volume when it is initialised. No vars needed and nothing lands in git.
+- name: Create chartdeck namespace
+  ansible.builtin.shell: |
+    kubectl create namespace chartdeck --dry-run=client -o yaml | kubectl apply -f -
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  changed_when: false
+
+- name: Create chartdeck-db Secret (TimescaleDB password) if missing
+  ansible.builtin.shell: |
+    kubectl -n chartdeck get secret chartdeck-db >/dev/null 2>&1 && exit 0
+    kubectl -n chartdeck create secret generic chartdeck-db \
+      --from-literal=password="$(openssl rand -hex 24)"
+    echo created
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  register: chartdeck_db_secret
+  changed_when: "'created' in chartdeck_db_secret.stdout"
+  no_log: true
+
+- name: Create chartdeck-auth Secret (JWT signing key, internal token) if missing
+  ansible.builtin.shell: |
+    kubectl -n chartdeck get secret chartdeck-auth >/dev/null 2>&1 && exit 0
+    kubectl -n chartdeck create secret generic chartdeck-auth \
+      --from-literal=jwt-secret="$(openssl rand -base64 48)" \
+      --from-literal=internal-token="$(openssl rand -hex 32)"
+    echo created
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  register: chartdeck_auth_secret
+  changed_when: "'created' in chartdeck_auth_secret.stdout"
+  no_log: true

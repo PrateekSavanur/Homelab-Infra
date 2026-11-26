@@ -20,7 +20,8 @@ k3s cluster services (MetalLB range 192.168.68.200–220)
 ├── Homelert     — alerting → Telegram (https://homelert.home.prateeksavanur.dev, ArgoCD-managed)
 ├── DeployGuard  — deployment tracking (https://deployguard.home.prateeksavanur.dev, ArgoCD-managed)
 ├── Vaultwarden  — password manager   (https://vault.home.prateeksavanur.dev, ArgoCD-managed, LAN/Tailscale only)
-└── tg-jellyfin-sync — imports media posted to a Telegram channel into Jellyfin (ArgoCD-managed, no UI)
+├── tg-jellyfin-sync — imports media posted to a Telegram channel into Jellyfin (ArgoCD-managed, no UI)
+└── ChartDeck    — market charts: crypto, India, US (https://chartdeck.home.prateeksavanur.dev, ArgoCD-managed)
 
 AdGuard Home    — DNS + ad-blocking  (http://192.168.1.50:3000)
 ```
@@ -132,6 +133,7 @@ kubectl -n homelab get pods,svc,ingress
 | Homelert        | https://homelert.home.prateeksavanur.dev         | Alert dashboard — deployed by ArgoCD from the homelert repo |
 | DeployGuard     | https://deployguard.home.prateeksavanur.dev      | Deployment history & health — password: `deployguard_admin_password` |
 | Vaultwarden     | https://vault.home.prateeksavanur.dev            | Passwords & API keys — Bitwarden apps, LAN/Tailscale only |
+| ChartDeck       | https://chartdeck.home.prateeksavanur.dev        | Charts (crypto, NSE/BSE, US) — installable app on phone/desktop |
 | AdGuard Home    | http://192.168.68.50:3000              | Admin UI — set password on first login |
 | Traefik UI      | http://192.168.68.200:8080/dashboard/  | MetalLB gives Traefik .200     |
 
@@ -206,6 +208,27 @@ Setup (secrets are generated into `group_vars/k3s_cluster.yml`, which stays out 
 Which apps are tracked and their health-check URLs are declared in the DeployGuard repo's
 `kubernetes/configmap.yaml` (project slug = Argo CD Application name, environment = `homelab`).
 Apps not listed there are still tracked — they're created on their first sync.
+
+---
+
+## ChartDeck (market charts)
+
+ChartDeck lives in its own repo (`chartdeck_repo_url`, `PrateekSavanur/Tradingview-clone`); ArgoCD syncs
+its `deploy/homelab/` kustomize overlay via `k8s/apps/chartdeck.yml` into namespace `chartdeck`:
+ingest, ws-gateway, api, alerts, web (nginx), Redis and TimescaleDB (10 Gi `local-path` volume).
+
+- **Images:** the repo's GitHub Actions workflow tests, builds `prateeksavanur/chartdeck-*` to Docker
+  Hub and pins the commit SHA in `deploy/homelab/kustomization.yaml`; ArgoCD rolls it out. Repo
+  secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`.
+- **Secrets:** `playbooks/05-argocd.yml` (role `chartdeck`) creates `chartdeck-db` and `chartdeck-auth`
+  with random values the first time only. Never delete `chartdeck-db` while the volume exists: the
+  password is baked into the database when it is initialised.
+- **Data:** crypto from Binance; NSE/BSE and US stocks from Yahoo Finance (free, unofficial, polled
+  once a minute per watched symbol). No accounts or API keys.
+- **Phone:** open the URL in Chrome (LAN, or Tailscale with the DNS setup above) → menu → **Add to Home
+  screen → Install**.
+- Optional email (verification, alerts): `kubectl -n chartdeck create secret generic chartdeck-mail
+  --from-literal=smtp-url='smtps://user:pass@smtp.example.com:465'`; without it emails go to the api log.
 
 ---
 

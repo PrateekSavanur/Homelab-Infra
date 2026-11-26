@@ -1,0 +1,25 @@
+# ChartDeck — market charts for crypto, Indian and US stocks (installable web app)
+# ArgoCD watches deploy/homelab/ (a kustomize overlay) IN THE CHARTDECK REPO
+# The chartdeck-db / chartdeck-auth Secrets are created by Ansible (roles/chartdeck), not tracked in git
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: chartdeck
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: homelab
+  source:
+    repoURL: https://github.com/PrateekSavanur/Tradingview-clone # <- same as chartdeck_repo_url
+    targetRevision: HEAD
+    path: deploy/homelab
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: chartdeck
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

@@ -7,6 +7,11 @@ timezone: "America/New_York"   # Change to your timezone
 # cert-manager gets a trusted wildcard cert via Cloudflare DNS-01.
 homelab_domain: "home.prateeksavanur.dev"
 
+# ── App repos (public, so not secret) ─────────────────────────────
+# The other *_repo_url vars live in k3s_cluster.yml; this one is tracked so a fresh
+# checkout can run the argocd role without editing the gitignored file.
+chartdeck_repo_url: "https://github.com/PrateekSavanur/Tradingview-clone"
+
 # ── AdGuard admin (user: admin) ───────────────────────────────────
 # bcrypt hash of the web UI password — single quotes keep the $ literal
 adguard_admin_password_hash: '$2b$12$KR8eljWWUKurlTkZhpy5x.T7iXbWzALekYWmcbHBaqNWPIJ7xLy/K'

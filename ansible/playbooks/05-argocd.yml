@@ -29,6 +29,12 @@
   roles:
     - tg_jellyfin_sync
 
+- name: Create ChartDeck Secrets (app itself is deployed by ArgoCD)
+  hosts: k3s_master
+  become: true
+  roles:
+    - chartdeck
+
 - name: Reload AdGuard with ArgoCD DNS entry
   hosts: adguard_hosts
   become: true
