@@ -1,0 +1,25 @@
+# Daily Folio: daily fiction-writing app (library, chapters, Claude polish, EPUB/PDF export)
+# ArgoCD watches the kubernetes/ directory IN THE DAILY-FOLIO REPO
+# The daily-folio-secrets Secret (app password / Anthropic API key) is created with kubectl, not tracked in git
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: daily-folio
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: homelab
+  source:
+    repoURL: https://github.com/PrateekSavanur/daily-folio
+    targetRevision: HEAD
+    path: kubernetes
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: daily-folio
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
