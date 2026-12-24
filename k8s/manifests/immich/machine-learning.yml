@@ -1,0 +1,72 @@
+# Face recognition + smart search. CPU only: the media node has no /dev/dri.
+# Models (~1-2 GB) are cached on the HDD so they aren't re-downloaded on restart.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: immich-machine-learning
+  namespace: immich
+  labels:
+    app: immich-machine-learning
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: immich-machine-learning
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: immich-machine-learning
+    spec:
+      enableServiceLinks: false
+      nodeSelector:
+        storage-type: media
+      containers:
+        - name: machine-learning
+          image: ghcr.io/immich-app/immich-machine-learning:v4.0.1
+          ports:
+            - containerPort: 3003
+          env:
+            - name: TZ
+              value: Asia/Kolkata
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "512Mi"
+            limits:
+              cpu: "3"
+              memory: "4Gi"
+          volumeMounts:
+            - name: cache
+              mountPath: /cache
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: 3003
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: 3003
+            initialDelaySeconds: 60
+            periodSeconds: 30
+      volumes:
+        - name: cache
+          hostPath:
+            path: /mnt/media/immich/model-cache
+            type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: immich-machine-learning
+  namespace: immich
+spec:
+  selector:
+    app: immich-machine-learning
+  ports:
+    - name: http
+      port: 3003
+      targetPort: 3003

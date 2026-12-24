@@ -1,0 +1,14 @@
+# Postgres on SSD (k3s local-path). Pinned to the media node by the Deployment's
+# nodeSelector so it sits next to the photo library on the HDD.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: immich-postgres
+  namespace: immich
+spec:
+  storageClassName: local-path
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi

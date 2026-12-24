@@ -1,0 +1,25 @@
+# Immich photo library (server, ML, Postgres, Valkey)
+# ArgoCD watches k8s/manifests/immich in this repo
+# The immich-secrets Secret (DB_PASSWORD) is created with kubectl, not stored in git
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: immich
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: homelab
+  source:
+    repoURL: https://github.com/PrateekSavanur/Homelab-Infra.git # ← same as homelab_repo_url
+    targetRevision: HEAD
+    path: k8s/manifests/immich
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: immich
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
