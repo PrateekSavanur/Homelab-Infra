@@ -90,6 +90,9 @@ spec:
               value: "false"
             - name: IDM_CREATE_DEMO_USERS
               value: "false"
+            # Hides the "Support OpenCloud" donate/buy support card in the sidebar
+            - name: WEB_OPTION_DISABLE_SPONSOR_LINK
+              value: "true"
             - name: IDM_ADMIN_PASSWORD
               valueFrom:
                 secretKeyRef:
