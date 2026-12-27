@@ -11,6 +11,7 @@ homelab_domain: "home.prateeksavanur.dev"
 # The other *_repo_url vars live in k3s_cluster.yml; this one is tracked so a fresh
 # checkout can run the argocd role without editing the gitignored file.
 chartdeck_repo_url: "https://github.com/PrateekSavanur/Tradingview-clone"
+world_brief_repo_url: "https://github.com/PrateekSavanur/world-brief"
 
 # ── AdGuard admin (user: admin) ───────────────────────────────────
 # bcrypt hash of the web UI password — single quotes keep the $ literal

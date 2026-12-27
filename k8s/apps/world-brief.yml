@@ -1,0 +1,25 @@
+# World Brief: daily 30-min geopolitical reading feed from RSS (no API)
+# ArgoCD watches the kubernetes/ directory IN THE WORLD-BRIEF REPO
+# The optional world-brief-secrets Secret (password / Telegram) is created with kubectl, not tracked in git
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: world-brief
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: homelab
+  source:
+    repoURL: https://github.com/PrateekSavanur/world-brief
+    targetRevision: HEAD
+    path: kubernetes
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: world-brief
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
