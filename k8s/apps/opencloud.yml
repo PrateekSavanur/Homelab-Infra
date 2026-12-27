@@ -1,0 +1,25 @@
+# OpenCloud file sync & share (single all-in-one container)
+# ArgoCD watches k8s/manifests/opencloud in this repo
+# The opencloud-secrets Secret (ADMIN_PASSWORD) is created with kubectl, not stored in git
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: opencloud
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: homelab
+  source:
+    repoURL: https://github.com/PrateekSavanur/Homelab-Infra.git # ← same as homelab_repo_url
+    targetRevision: HEAD
+    path: k8s/manifests/opencloud
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: opencloud
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

@@ -1,0 +1,154 @@
+# User files live on the 2 TB HDD: /mnt/media/opencloud/users on k3s-worker-2.
+# No backups here: a separate backup machine will handle them. A restore needs BOTH the
+# HDD folder (with extended attributes) and the opencloud-state PVC.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opencloud
+  namespace: opencloud
+  labels:
+    app: opencloud
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: opencloud
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: opencloud
+    spec:
+      # Service links would inject OPENCLOUD_* vars
+      enableServiceLinks: false
+      nodeSelector:
+        storage-type: media
+      # OpenCloud calls its own public URL to validate logins, but cluster DNS can't
+      # resolve home.prateeksavanur.dev. Point it at Traefik's MetalLB IP.
+      hostAliases:
+        - ip: 192.168.68.200
+          hostnames:
+            - cloud.home.prateeksavanur.dev
+      initContainers:
+        # hostPath directories are created as root; OpenCloud runs as 1000
+        - name: permissions
+          image: docker.io/opencloudeu/opencloud:9.1.2
+          # (data/storage too: kubelet would create it as root for the nested users mount)
+          command: ["/bin/sh", "-c"]
+          args: ["mkdir -p /state/data/storage && chown 1000:1000 /users /state/config /state/data /state/data/storage"]
+          securityContext:
+            runAsUser: 0
+          volumeMounts:
+            - name: users
+              mountPath: /users
+            - name: state
+              mountPath: /state/config
+              subPath: config
+            - name: state
+              mountPath: /state/data
+              subPath: data
+        # First start only: generates opencloud.yaml with random internal secrets
+        - name: init
+          image: docker.io/opencloudeu/opencloud:9.1.2
+          command: ["/bin/sh", "-c"]
+          args: ["[ -s /etc/opencloud/opencloud.yaml ] || opencloud init --insecure false"]
+          env:
+            # Only used on first start; later changes are made in the web UI
+            - name: IDM_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: opencloud-secrets
+                  key: ADMIN_PASSWORD
+          securityContext: &unprivileged
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: state
+              mountPath: /etc/opencloud
+              subPath: config
+      containers:
+        - name: opencloud
+          image: docker.io/opencloudeu/opencloud:9.1.2
+          command: ["opencloud", "server"]
+          ports:
+            - containerPort: 9200
+          env:
+            - name: TZ
+              value: Asia/Kolkata
+            - name: OC_URL
+              value: https://cloud.home.prateeksavanur.dev
+            - name: OC_LOG_LEVEL
+              value: warn
+            - name: PROXY_HTTP_ADDR
+              value: 0.0.0.0:9200
+            # Traefik terminates TLS
+            - name: PROXY_TLS
+              value: "false"
+            - name: IDM_CREATE_DEMO_USERS
+              value: "false"
+            - name: IDM_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: opencloud-secrets
+                  key: ADMIN_PASSWORD
+          securityContext: *unprivileged
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "512Mi"
+            limits:
+              cpu: "3"
+              memory: "3Gi"
+          volumeMounts:
+            - name: state
+              mountPath: /etc/opencloud
+              subPath: config
+            - name: state
+              mountPath: /var/lib/opencloud
+              subPath: data
+            - name: users
+              mountPath: /var/lib/opencloud/storage/users
+          startupProbe:
+            httpGet:
+              path: /status.php
+              port: 9200
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /status.php
+              port: 9200
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /status.php
+              port: 9200
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: opencloud-state
+        - name: users
+          hostPath:
+            path: /mnt/media/opencloud/users
+            type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: opencloud
+  namespace: opencloud
+spec:
+  selector:
+    app: opencloud
+  ports:
+    - name: http
+      port: 9200
+      targetPort: 9200

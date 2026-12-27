@@ -1,0 +1,14 @@
+# Config (generated service secrets), user DB, NATS and search index on SSD (k3s local-path).
+# The files themselves are on the HDD, see server.yml.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: opencloud-state
+  namespace: opencloud
+spec:
+  storageClassName: local-path
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
