@@ -205,7 +205,6 @@
         - {{ tg_jellyfin_sync_repo_url }}
         - {{ burndown_repo_url }}
         - {{ chartdeck_repo_url }}
-        - {{ daily_folio_repo_url }}
       destinations:
         - namespace: "*"
           server: https://kubernetes.default.svc
