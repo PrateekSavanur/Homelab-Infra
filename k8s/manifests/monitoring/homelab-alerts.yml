@@ -1,0 +1,402 @@
+# Grafana alerts, sent to Telegram. Loaded by Grafana's alerts sidecar (label grafana_alert).
+# The bot token and chat ID come from the grafana-telegram Secret (ansible/roles/monitoring).
+# Rules made from this file are read-only in Grafana: change them here.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: homelab-alerts
+  namespace: monitoring
+  labels:
+    grafana_alert: "1"
+data:
+  homelab-alerts.yaml: |
+    apiVersion: 1
+    groups:
+    - orgId: 1
+      name: homelab
+      folder: Homelab alerts
+      interval: 1m
+      rules:
+      - uid: app-down
+        title: App down
+        condition: C
+        for: 2m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ .Labels.namespace }}: {{ .Labels.deployment }} is down'
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: sum by(namespace, deployment) (kube_deployment_spec_replicas - kube_deployment_status_replicas_available)
+            instant: true
+            range: false
+        - refId: C
+          datasourceUid: __expr__
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+      - uid: app-down-sts
+        title: Database or store down
+        condition: C
+        for: 2m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ .Labels.namespace }}: {{ .Labels.statefulset }} is down'
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: sum by(namespace, statefulset) (kube_statefulset_replicas - kube_statefulset_status_replicas_ready)
+            instant: true
+            range: false
+        - refId: C
+          datasourceUid: __expr__
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+      - uid: site-down
+        title: Site not answering
+        condition: C
+        for: 3m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ .Labels.instance }} is not answering'
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: max by(instance) (probe_success{job="sites"})
+            instant: true
+            range: false
+        - refId: C
+          datasourceUid: __expr__
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: lt
+                params:
+                - 1
+      - uid: crash-loop
+        title: App keeps restarting
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ .Labels.namespace }}: {{ .Labels.pod }} keeps restarting'
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: sum by(namespace, pod) (increase(kube_pod_container_status_restarts_total[30m]))
+            instant: true
+            range: false
+        - refId: C
+          datasourceUid: __expr__
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 3
+      - uid: out-of-memory
+        title: App ran out of memory
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ .Labels.namespace }}: {{ .Labels.container }} ran out of memory and was restarted'
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: max by(namespace, pod, container) (kube_pod_container_status_last_terminated_reason{reason="OOMKilled"}) * on(namespace, pod, container) group_left() (sum by(namespace, pod, container) (increase(kube_pod_container_status_restarts_total[15m])) > bool 0)
+            instant: true
+            range: false
+        - refId: C
+          datasourceUid: __expr__
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+      - uid: server-offline
+        title: Server offline
+        condition: C
+        for: 3m
+        noDataState: Alerting
+        execErrState: Alerting
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ if .Labels.node }}Server {{ .Labels.node }} is offline{{ else }}Monitoring has stopped receiving data{{ end }}'
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: max by(node) (kube_node_status_condition{condition="Ready",status="true"})
+            instant: true
+            range: false
+        - refId: C
+          datasourceUid: __expr__
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: lt
+                params:
+                - 1
+      - uid: disk-high
+        title: Disk almost full
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ .Labels.nodename }} disk {{ .Labels.mountpoint }} is {{ humanizePercentage .Values.A.Value }} full'
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: max by(nodename, mountpoint) ((1 - node_filesystem_avail_bytes{mountpoint=~"/|/mnt/media"} / node_filesystem_size_bytes) * on(instance) group_left(nodename) node_uname_info)
+            instant: true
+            range: false
+        - refId: C
+          datasourceUid: __expr__
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0.85
+      - uid: disk-filling
+        title: Disk filling up
+        condition: C
+        for: 1h
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ .Labels.nodename }} disk {{ .Labels.mountpoint }} will be full within 3 days at this rate'
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: max by(nodename, mountpoint) ((predict_linear(node_filesystem_avail_bytes{mountpoint=~"/|/mnt/media"}[1d], 3 * 86400) < bool 0) * ((1 - node_filesystem_avail_bytes{mountpoint=~"/|/mnt/media"} / node_filesystem_size_bytes) > bool 0.6) * on(instance) group_left(nodename) node_uname_info)
+            instant: true
+            range: false
+        - refId: C
+          datasourceUid: __expr__
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+      - uid: memory-high
+        title: Server low on memory
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ .Labels.nodename }} is using {{ humanizePercentage .Values.A.Value }} of its memory'
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: max by(nodename) ((1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * on(instance) group_left(nodename) node_uname_info)
+            instant: true
+            range: false
+        - refId: C
+          datasourceUid: __expr__
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0.9
+      - uid: cpu-high
+        title: Server CPU busy
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ .Labels.nodename }} has been using {{ humanizePercentage .Values.A.Value }} of its CPU for 15 minutes'
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: max by(nodename) ((1 - avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))) * on(instance) group_left(nodename) node_uname_info)
+            instant: true
+            range: false
+        - refId: C
+          datasourceUid: __expr__
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0.9
+      - uid: log-errors
+        title: Unusual number of errors
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ .Labels.namespace }} logged {{ printf "%.0f" .Values.A.Value }} errors in 10 minutes'
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: loki
+          model:
+            refId: A
+            expr: sum by(namespace) (count_over_time({namespace=~".+", namespace!="monitoring"} |~ `(?i)\b(error|fatal|panic)\b` [10m]))
+            instant: true
+            range: false
+            queryType: instant
+        - refId: C
+          datasourceUid: __expr__
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 50
+    contactPoints:
+    - orgId: 1
+      name: Telegram
+      receivers:
+      - uid: telegram
+        type: telegram
+        settings:
+          bottoken: $TELEGRAM_BOT_TOKEN
+          chatid: $TELEGRAM_CHAT_ID
+          message: '{{ template "homelab" . }}'
+          parse_mode: None
+          disable_web_page_preview: true
+    policies:
+    - orgId: 1
+      receiver: Telegram
+      group_by:
+      - namespace
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 12h
+    templates:
+    - orgId: 1
+      name: homelab
+      template: |
+        {{ define "homelab" -}}
+        {{ range .Alerts.Firing }}{{ if eq .Labels.severity "critical" }}🔴{{ else }}⚠️{{ end }} {{ .Annotations.summary }}
+        {{ end }}{{ range .Alerts.Resolved }}✅ Fixed: {{ .Annotations.summary }}
+        {{ end }}{{ if .Alerts.Firing }}
+        https://grafana.home.prateeksavanur.dev/d/homelab{{ end }}
+        {{- end }}

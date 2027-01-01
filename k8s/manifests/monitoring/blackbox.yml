@@ -1,0 +1,88 @@
+# Blackbox exporter: opens each site below every minute, so Grafana can alert when one stops answering
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: blackbox
+  namespace: monitoring
+data:
+  blackbox.yml: |
+    modules:
+      http_2xx:
+        prober: http
+        timeout: 10s
+        http:
+          preferred_ip_protocol: ip4
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blackbox
+  namespace: monitoring
+  labels:
+    app: blackbox
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: blackbox
+  template:
+    metadata:
+      labels:
+        app: blackbox
+    spec:
+      containers:
+        - name: blackbox
+          image: prom/blackbox-exporter:v0.28.0
+          args: ["--config.file=/config/blackbox.yml"]
+          ports:
+            - containerPort: 9115
+          readinessProbe:
+            httpGet:
+              path: /-/healthy
+              port: 9115
+          resources:
+            requests:
+              cpu: 10m
+              memory: 24Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+      volumes:
+        - name: config
+          configMap:
+            name: blackbox
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blackbox
+  namespace: monitoring
+spec:
+  selector:
+    app: blackbox
+  ports:
+    - port: 9115
+      targetPort: 9115
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: sites
+  namespace: monitoring
+  labels:
+    release: kps   # Prometheus only picks up Probes with this label
+spec:
+  jobName: sites
+  interval: 1m
+  scrapeTimeout: 15s
+  module: http_2xx
+  prober:
+    url: blackbox.monitoring.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      static:
+        - https://prateeksavanur.dev
+        - http://jellyfin.homelab.svc.cluster.local:8096/health
+        - http://192.168.68.50/login.html   # AdGuard

@@ -28,9 +28,14 @@ spec:
         kubeEtcd:
           enabled: false
 
-        # Homelert sends the alerts for now
+        # Grafana sends the alerts (k8s/manifests/monitoring/homelab-alerts.yml)
         alertmanager:
           enabled: false
+
+        defaultRules:
+          disabled:
+            # Would always fire, because Alertmanager is off
+            PrometheusNotConnectedToAlertmanagers: true
 
         prometheusOperator:
           # Both must be off together: the operator otherwise waits for a cert the webhook job creates
@@ -87,9 +92,21 @@ spec:
               traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
             hosts:
               - grafana.home.prateeksavanur.dev
+          # Loads alert rules from ConfigMaps labelled grafana_alert (k8s/manifests/monitoring)
+          sidecar:
+            alerts:
+              enabled: true
+              label: grafana_alert
+              labelValue: "1"
+          # TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID. Created by Ansible: Grafana won't start without it
+          envFromSecrets:
+            - name: grafana-telegram
           grafana.ini:
             server:
               root_url: https://grafana.home.prateeksavanur.dev
+            dashboards:
+              # k8s/manifests/monitoring/homelab-dashboard.yml, written here by the dashboard sidecar
+              default_home_dashboard_path: /tmp/dashboards/homelab.json
           additionalDataSources:
             - name: Loki
               uid: loki

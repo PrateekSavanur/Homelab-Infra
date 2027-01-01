@@ -26,3 +26,15 @@
     KUBECONFIG: /etc/rancher/k3s/k3s.yaml
   changed_when: false
   no_log: true
+
+# Same bot and chat as Homelert unless telegram_bot_token / telegram_chat_id are set
+- name: Create Grafana Telegram Secret
+  ansible.builtin.shell: |
+    kubectl -n monitoring create secret generic grafana-telegram \
+      --from-literal=TELEGRAM_BOT_TOKEN={{ telegram_bot_token | default(homelert_telegram_bot_token) | quote }} \
+      --from-literal=TELEGRAM_CHAT_ID={{ telegram_chat_id | default(homelert_telegram_chat_id) | quote }} \
+      --dry-run=client -o yaml | kubectl apply -f -
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  changed_when: false
+  no_log: true
