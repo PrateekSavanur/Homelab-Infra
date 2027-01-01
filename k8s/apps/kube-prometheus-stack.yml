@@ -71,7 +71,8 @@ spec:
         grafana:
           admin:
             existingSecret: grafana-admin
-          defaultDashboardsTimezone: browser
+          # Only our own dashboards (k8s/manifests/monitoring/homelab-dashboard.yml), not the chart's 24
+          defaultDashboardsEnabled: false
           # SQLite on a ReadWriteOnce volume: stop the old pod before starting the new one
           deploymentStrategy:
             type: Recreate
