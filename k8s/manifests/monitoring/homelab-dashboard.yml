@@ -21,7 +21,7 @@ data:
       "version": 1,
       "refresh": "1m",
       "time": {
-        "from": "now-6h",
+        "from": "now-24h",
         "to": "now"
       },
       "editable": true,
@@ -29,7 +29,7 @@ data:
         {
           "id": 1,
           "type": "stat",
-          "title": "App problems",
+          "title": "Problems right now",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -37,7 +37,7 @@ data:
           "gridPos": {
             "x": 0,
             "y": 0,
-            "w": 5,
+            "w": 6,
             "h": 4
           },
           "targets": [
@@ -47,7 +47,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "(count(kube_deployment_status_replicas_available < kube_deployment_spec_replicas) or vector(0)) + (count(kube_statefulset_status_replicas_ready < kube_statefulset_replicas) or vector(0))",
+              "expr": "(count(min by(app) (label_replace(label_replace(label_replace(kube_deployment_status_replicas_available{namespace!~\"kube-system|metallb-system|cert-manager|traefik|argocd|monitoring\"} >= bool kube_deployment_spec_replicas, \"app\", \"$1\", \"namespace\", \"(.+)\"), \"app\", \"$1\", \"deployment\", \"(jellyfin|portfolio)\"), \"app\", \"home page\", \"deployment\", \"website\")) == 0) or vector(0)) + (count(kube_node_status_condition{condition=\"Ready\",status=\"true\"} == 0) or vector(0)) + (count((1 - node_filesystem_avail_bytes{mountpoint=~\"/|/mnt/media\"} / node_filesystem_size_bytes) > 0.85) or vector(0))",
               "legendFormat": "",
               "instant": true,
               "range": false
@@ -59,24 +59,39 @@ data:
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "green",
+                    "color": "dark-green",
                     "value": null
                   },
                   {
-                    "color": "red",
+                    "color": "dark-red",
                     "value": 1
                   }
                 ]
               },
               "color": {
                 "mode": "thresholds"
-              }
+              },
+              "mappings": [
+                {
+                  "type": "range",
+                  "options": {
+                    "from": 0,
+                    "to": 0,
+                    "result": {
+                      "text": "None",
+                      "index": 0
+                    }
+                  }
+                }
+              ]
             },
             "overrides": []
           },
           "options": {
-            "colorMode": "value",
+            "colorMode": "background_solid",
             "graphMode": "none",
+            "justifyMode": "center",
+            "textMode": "value",
             "reduceOptions": {
               "calcs": [
                 "lastNotNull"
@@ -85,20 +100,20 @@ data:
               "values": false
             }
           },
-          "description": "Apps running fewer copies than they should"
+          "description": "Apps down, servers offline and disks over 85% full"
         },
         {
           "id": 2,
           "type": "stat",
-          "title": "Nodes offline",
+          "title": "Apps running",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "gridPos": {
-            "x": 5,
+            "x": 6,
             "y": 0,
-            "w": 5,
+            "w": 6,
             "h": 4
           },
           "targets": [
@@ -108,7 +123,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "count(kube_node_status_condition{condition=\"Ready\",status=\"true\"} == 0) or vector(0)",
+              "expr": "sum(min by(app) (label_replace(label_replace(label_replace(kube_deployment_status_replicas_available{namespace!~\"kube-system|metallb-system|cert-manager|traefik|argocd|monitoring\"} >= bool kube_deployment_spec_replicas, \"app\", \"$1\", \"namespace\", \"(.+)\"), \"app\", \"$1\", \"deployment\", \"(jellyfin|portfolio)\"), \"app\", \"home page\", \"deployment\", \"website\")))",
               "legendFormat": "",
               "instant": true,
               "range": false
@@ -120,12 +135,8 @@ data:
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "green",
+                    "color": "dark-blue",
                     "value": null
-                  },
-                  {
-                    "color": "red",
-                    "value": 1
                   }
                 ]
               },
@@ -136,8 +147,10 @@ data:
             "overrides": []
           },
           "options": {
-            "colorMode": "value",
+            "colorMode": "background_solid",
             "graphMode": "none",
+            "justifyMode": "center",
+            "textMode": "value",
             "reduceOptions": {
               "calcs": [
                 "lastNotNull"
@@ -150,15 +163,15 @@ data:
         {
           "id": 3,
           "type": "stat",
-          "title": "Restarts (24h)",
+          "title": "Servers online",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "gridPos": {
-            "x": 10,
+            "x": 12,
             "y": 0,
-            "w": 5,
+            "w": 6,
             "h": 4
           },
           "targets": [
@@ -168,7 +181,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "round(sum(increase(kube_pod_container_status_restarts_total[24h])))",
+              "expr": "sum(kube_node_status_condition{condition=\"Ready\",status=\"true\"})",
               "legendFormat": "",
               "instant": true,
               "range": false
@@ -180,16 +193,8 @@ data:
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "green",
+                    "color": "dark-blue",
                     "value": null
-                  },
-                  {
-                    "color": "orange",
-                    "value": 3
-                  },
-                  {
-                    "color": "red",
-                    "value": 10
                   }
                 ]
               },
@@ -200,8 +205,10 @@ data:
             "overrides": []
           },
           "options": {
-            "colorMode": "value",
+            "colorMode": "background_solid",
             "graphMode": "none",
+            "justifyMode": "center",
+            "textMode": "value",
             "reduceOptions": {
               "calcs": [
                 "lastNotNull"
@@ -209,21 +216,20 @@ data:
               "fields": "",
               "values": false
             }
-          },
-          "description": "Containers that crashed or were restarted"
+          }
         },
         {
           "id": 4,
           "type": "stat",
-          "title": "Alerts firing",
+          "title": "Fullest disk",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "gridPos": {
-            "x": 15,
+            "x": 18,
             "y": 0,
-            "w": 5,
+            "w": 6,
             "h": 4
           },
           "targets": [
@@ -233,7 +239,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "count(ALERTS{alertstate=\"firing\",severity=~\"warning|critical\"}) or vector(0)",
+              "expr": "max((1 - node_filesystem_avail_bytes{mountpoint=~\"/|/mnt/media\"} / node_filesystem_size_bytes))",
               "legendFormat": "",
               "instant": true,
               "range": false
@@ -245,24 +251,32 @@ data:
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "green",
+                    "color": "dark-green",
                     "value": null
                   },
                   {
-                    "color": "red",
-                    "value": 1
+                    "color": "dark-orange",
+                    "value": 0.75
+                  },
+                  {
+                    "color": "dark-red",
+                    "value": 0.85
                   }
                 ]
               },
               "color": {
                 "mode": "thresholds"
-              }
+              },
+              "decimals": 0,
+              "unit": "percentunit"
             },
             "overrides": []
           },
           "options": {
-            "colorMode": "value",
+            "colorMode": "background_solid",
             "graphMode": "none",
+            "justifyMode": "center",
+            "textMode": "value",
             "reduceOptions": {
               "calcs": [
                 "lastNotNull"
@@ -275,16 +289,16 @@ data:
         {
           "id": 5,
           "type": "stat",
-          "title": "Fullest disk",
+          "title": "Apps",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "gridPos": {
-            "x": 20,
-            "y": 0,
-            "w": 4,
-            "h": 4
+            "x": 0,
+            "y": 4,
+            "w": 16,
+            "h": 10
           },
           "targets": [
             {
@@ -293,41 +307,372 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "max(1 - node_filesystem_avail_bytes{mountpoint=~\"/|/mnt/media\"} / node_filesystem_size_bytes)",
-              "legendFormat": "",
+              "expr": "min by(app) (label_replace(label_replace(label_replace(kube_deployment_status_replicas_available{namespace!~\"kube-system|metallb-system|cert-manager|traefik|argocd|monitoring\"} >= bool kube_deployment_spec_replicas, \"app\", \"$1\", \"namespace\", \"(.+)\"), \"app\", \"$1\", \"deployment\", \"(jellyfin|portfolio)\"), \"app\", \"home page\", \"deployment\", \"website\"))",
+              "legendFormat": "{{app}}",
               "instant": true,
               "range": false
             }
           ],
           "fieldConfig": {
             "defaults": {
+              "color": {
+                "mode": "thresholds"
+              },
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "green",
+                    "color": "dark-red",
                     "value": null
                   },
                   {
-                    "color": "orange",
-                    "value": 0.8
-                  },
-                  {
-                    "color": "red",
-                    "value": 0.9
+                    "color": "dark-green",
+                    "value": 1
                   }
                 ]
               },
-              "color": {
-                "mode": "thresholds"
-              },
-              "unit": "percentunit"
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "0": {
+                      "text": "Down",
+                      "index": 0
+                    },
+                    "1": {
+                      "text": "Up",
+                      "index": 1
+                    }
+                  }
+                }
+              ]
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "argocd"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Argo CD"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "burndown"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Burndown"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "chartdeck"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "ChartDeck"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "cloudflared"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Cloudflare tunnel"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "deployguard"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "DeployGuard"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "homelert"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Homelert"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "home page"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Home page"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "immich"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Immich"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "jellyfin"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Jellyfin"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "k8s-guide"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "k8s guide"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "kosh"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Kosh"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "opencloud"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "OpenCloud"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "portfolio"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Portfolio"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "tg-jellyfin-sync"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Jellyfin importer"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "vaultwarden"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Vaultwarden"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "world-brief"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "World Brief"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "monitoring"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Monitoring"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "homelab"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Jellyfin + home page"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "metallb-system"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Networking (MetalLB)"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "kube-system"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Kubernetes itself"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "traefik"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Traefik"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "website"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Portfolio"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "cert-manager"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Certificates"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "k3s-master-1"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Master"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "k3s-worker-1"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Worker 1"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "k3s-worker-2"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Worker 2"
+                  }
+                ]
+              }
+            ]
           },
           "options": {
-            "colorMode": "value",
+            "colorMode": "background_solid",
             "graphMode": "none",
+            "justifyMode": "center",
+            "textMode": "value_and_name",
+            "orientation": "auto",
+            "wideLayout": false,
+            "text": {
+              "titleSize": 14,
+              "valueSize": 20
+            },
             "reduceOptions": {
               "calcs": [
                 "lastNotNull"
@@ -339,113 +684,46 @@ data:
         },
         {
           "id": 6,
-          "type": "row",
-          "title": "Apps",
-          "collapsed": false,
+          "type": "alertlist",
+          "title": "Needs attention",
           "gridPos": {
-            "x": 0,
+            "x": 16,
             "y": 4,
-            "w": 24,
-            "h": 1
+            "w": 8,
+            "h": 10
           },
-          "panels": []
-        },
-        {
-          "id": 7,
-          "type": "state-timeline",
-          "title": "Is it up?",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "gridPos": {
-            "x": 0,
-            "y": 5,
-            "w": 24,
-            "h": 13
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              },
-              "expr": "min by(app) (label_replace(label_replace(label_replace(kube_deployment_status_replicas_available{namespace!~\"kube-system|metallb-system|cert-manager|traefik|argocd|monitoring\"} >= bool kube_deployment_spec_replicas, \"app\", \"$1\", \"namespace\", \"(.+)\"), \"app\", \"$1\", \"deployment\", \"(jellyfin|portfolio)\"), \"app\", \"home page\", \"deployment\", \"website\"))",
-              "legendFormat": "{{app}}",
-              "instant": false,
-              "range": true
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "custom": {
-                "fillOpacity": 75,
-                "lineWidth": 0
-              },
-              "color": {
-                "mode": "thresholds"
-              },
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "red",
-                    "value": null
-                  },
-                  {
-                    "color": "green",
-                    "value": 1
-                  }
-                ]
-              },
-              "mappings": [
-                {
-                  "type": "value",
-                  "options": {
-                    "0": {
-                      "text": "Down",
-                      "color": "red",
-                      "index": 0
-                    },
-                    "1": {
-                      "text": "Up",
-                      "color": "green",
-                      "index": 1
-                    }
-                  }
-                }
-              ]
-            },
-            "overrides": []
-          },
+          "description": "Problems Grafana has messaged you about. Empty means nothing is wrong.",
           "options": {
-            "mergeValues": true,
-            "showValue": "never",
-            "rowHeight": 0.8,
-            "legend": {
-              "showLegend": true,
-              "displayMode": "list",
-              "placement": "bottom"
-            },
-            "tooltip": {
-              "mode": "single"
+            "viewMode": "list",
+            "groupMode": "default",
+            "maxItems": 10,
+            "sortOrder": 1,
+            "dashboardAlerts": false,
+            "datasource": "-- Grafana --",
+            "alertName": "",
+            "alertInstanceLabelFilter": "",
+            "stateFilter": {
+              "firing": true,
+              "pending": false,
+              "noData": true,
+              "normal": false,
+              "error": true
             }
           }
         },
         {
-          "id": 8,
+          "id": 7,
           "type": "bargauge",
-          "title": "Memory by app",
+          "title": "How busy are the servers?",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "gridPos": {
             "x": 0,
-            "y": 18,
-            "w": 12,
-            "h": 10
+            "y": 14,
+            "w": 8,
+            "h": 7
           },
           "targets": [
             {
@@ -454,8 +732,8 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "topk(10, sum by(namespace) (container_memory_working_set_bytes{container!=\"\",image!=\"\"}))",
-              "legendFormat": "{{namespace}}",
+              "expr": "(1 - avg by(instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))) * on(instance) group_left(nodename) node_uname_info",
+              "legendFormat": "{{nodename}}",
               "instant": true,
               "range": false
             }
@@ -463,13 +741,344 @@ data:
           "fieldConfig": {
             "defaults": {
               "min": 0,
+              "max": 1,
+              "decimals": 0,
               "color": {
-                "mode": "fixed",
-                "fixedColor": "blue"
+                "mode": "thresholds"
               },
-              "unit": "bytes"
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 0.7
+                  },
+                  {
+                    "color": "red",
+                    "value": 0.9
+                  }
+                ]
+              },
+              "unit": "percentunit"
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "argocd"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Argo CD"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "burndown"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Burndown"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "chartdeck"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "ChartDeck"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "cloudflared"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Cloudflare tunnel"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "deployguard"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "DeployGuard"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "homelert"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Homelert"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "home page"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Home page"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "immich"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Immich"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "jellyfin"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Jellyfin"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "k8s-guide"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "k8s guide"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "kosh"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Kosh"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "opencloud"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "OpenCloud"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "portfolio"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Portfolio"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "tg-jellyfin-sync"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Jellyfin importer"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "vaultwarden"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Vaultwarden"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "world-brief"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "World Brief"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "monitoring"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Monitoring"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "homelab"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Jellyfin + home page"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "metallb-system"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Networking (MetalLB)"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "kube-system"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Kubernetes itself"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "traefik"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Traefik"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "website"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Portfolio"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "cert-manager"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Certificates"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "k3s-master-1"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Master"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "k3s-worker-1"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Worker 1"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "k3s-worker-2"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Worker 2"
+                  }
+                ]
+              }
+            ]
           },
           "options": {
             "displayMode": "basic",
@@ -481,139 +1090,23 @@ data:
               "fields": "",
               "values": false
             },
-            "showUnfilled": true
+            "showUnfilled": true,
+            "valueMode": "text"
           }
         },
         {
-          "id": 9,
-          "type": "timeseries",
-          "title": "CPU by app",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "gridPos": {
-            "x": 12,
-            "y": 18,
-            "w": 12,
-            "h": 10
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              },
-              "expr": "topk(8, sum by(namespace) (rate(container_cpu_usage_seconds_total{container!=\"\",image!=\"\"}[5m])))",
-              "legendFormat": "{{namespace}}",
-              "instant": false,
-              "range": true
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "custom": {
-                "fillOpacity": 10,
-                "lineWidth": 2,
-                "showPoints": "never"
-              },
-              "min": 0,
-              "unit": "none"
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "description": "Measured in CPU cores. 1 means one core fully busy."
-        },
-        {
-          "id": 10,
-          "type": "row",
-          "title": "Servers",
-          "collapsed": false,
-          "gridPos": {
-            "x": 0,
-            "y": 28,
-            "w": 24,
-            "h": 1
-          },
-          "panels": []
-        },
-        {
-          "id": 11,
-          "type": "timeseries",
-          "title": "CPU used",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "gridPos": {
-            "x": 0,
-            "y": 29,
-            "w": 8,
-            "h": 8
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              },
-              "expr": "(1 - avg by(instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))) * on(instance) group_left(nodename) node_uname_info",
-              "legendFormat": "{{nodename}}",
-              "instant": false,
-              "range": true
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "custom": {
-                "fillOpacity": 10,
-                "lineWidth": 2,
-                "showPoints": "never"
-              },
-              "min": 0,
-              "max": 1,
-              "unit": "percentunit"
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          }
-        },
-        {
-          "id": 12,
-          "type": "timeseries",
-          "title": "Memory used",
+          "id": 8,
+          "type": "bargauge",
+          "title": "How full is the memory?",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "gridPos": {
             "x": 8,
-            "y": 29,
+            "y": 14,
             "w": 8,
-            "h": 8
+            "h": 7
           },
           "targets": [
             {
@@ -624,109 +1117,378 @@ data:
               },
               "expr": "(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * on(instance) group_left(nodename) node_uname_info",
               "legendFormat": "{{nodename}}",
-              "instant": false,
-              "range": true
+              "instant": true,
+              "range": false
             }
           ],
           "fieldConfig": {
             "defaults": {
-              "custom": {
-                "fillOpacity": 10,
-                "lineWidth": 2,
-                "showPoints": "never"
-              },
               "min": 0,
               "max": 1,
+              "decimals": 0,
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 0.75
+                  },
+                  {
+                    "color": "red",
+                    "value": 0.9
+                  }
+                ]
+              },
               "unit": "percentunit"
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "argocd"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Argo CD"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "burndown"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Burndown"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "chartdeck"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "ChartDeck"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "cloudflared"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Cloudflare tunnel"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "deployguard"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "DeployGuard"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "homelert"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Homelert"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "home page"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Home page"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "immich"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Immich"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "jellyfin"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Jellyfin"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "k8s-guide"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "k8s guide"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "kosh"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Kosh"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "opencloud"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "OpenCloud"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "portfolio"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Portfolio"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "tg-jellyfin-sync"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Jellyfin importer"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "vaultwarden"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Vaultwarden"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "world-brief"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "World Brief"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "monitoring"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Monitoring"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "homelab"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Jellyfin + home page"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "metallb-system"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Networking (MetalLB)"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "kube-system"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Kubernetes itself"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "traefik"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Traefik"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "website"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Portfolio"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "cert-manager"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Certificates"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "k3s-master-1"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Master"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "k3s-worker-1"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Worker 1"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "k3s-worker-2"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Worker 2"
+                  }
+                ]
+              }
+            ]
           },
           "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
+            "displayMode": "basic",
+            "orientation": "horizontal",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
             },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
+            "showUnfilled": true,
+            "valueMode": "text"
           }
         },
         {
-          "id": 13,
-          "type": "timeseries",
-          "title": "Network",
+          "id": 9,
+          "type": "bargauge",
+          "title": "How full are the disks?",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "gridPos": {
             "x": 16,
-            "y": 29,
+            "y": 14,
             "w": 8,
-            "h": 8
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              },
-              "expr": "sum by(instance) (rate(node_network_receive_bytes_total{device=\"eth0\"}[5m])) * on(instance) group_left(nodename) node_uname_info",
-              "legendFormat": "{{nodename}} in",
-              "instant": false,
-              "range": true
-            },
-            {
-              "refId": "B",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              },
-              "expr": "-sum by(instance) (rate(node_network_transmit_bytes_total{device=\"eth0\"}[5m])) * on(instance) group_left(nodename) node_uname_info",
-              "legendFormat": "{{nodename}} out",
-              "instant": false,
-              "range": true
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "custom": {
-                "fillOpacity": 10,
-                "lineWidth": 2,
-                "showPoints": "never"
-              },
-              "unit": "Bps"
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "description": "Above zero is incoming, below zero is outgoing"
-        },
-        {
-          "id": 14,
-          "type": "bargauge",
-          "title": "Disk used",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "gridPos": {
-            "x": 0,
-            "y": 37,
-            "w": 12,
             "h": 7
           },
           "targets": [
@@ -757,6 +1519,7 @@ data:
             "defaults": {
               "min": 0,
               "max": 1,
+              "decimals": 0,
               "color": {
                 "mode": "thresholds"
               },
@@ -769,17 +1532,330 @@ data:
                   },
                   {
                     "color": "orange",
-                    "value": 0.8
+                    "value": 0.75
                   },
                   {
                     "color": "red",
-                    "value": 0.9
+                    "value": 0.85
                   }
                 ]
               },
               "unit": "percentunit"
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "argocd"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Argo CD"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "burndown"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Burndown"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "chartdeck"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "ChartDeck"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "cloudflared"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Cloudflare tunnel"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "deployguard"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "DeployGuard"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "homelert"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Homelert"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "home page"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Home page"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "immich"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Immich"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "jellyfin"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Jellyfin"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "k8s-guide"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "k8s guide"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "kosh"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Kosh"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "opencloud"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "OpenCloud"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "portfolio"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Portfolio"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "tg-jellyfin-sync"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Jellyfin importer"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "vaultwarden"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Vaultwarden"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "world-brief"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "World Brief"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "monitoring"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Monitoring"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "homelab"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Jellyfin + home page"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "metallb-system"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Networking (MetalLB)"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "kube-system"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Kubernetes itself"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "traefik"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Traefik"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "website"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Portfolio"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "cert-manager"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Certificates"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "k3s-master-1"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Master"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "k3s-worker-1"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Worker 1"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "k3s-worker-2"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Worker 2"
+                  }
+                ]
+              }
+            ]
           },
           "options": {
             "displayMode": "basic",
@@ -791,171 +1867,3062 @@ data:
               "fields": "",
               "values": false
             },
-            "showUnfilled": true
+            "showUnfilled": true,
+            "valueMode": "text"
           }
         },
         {
-          "id": 15,
-          "type": "timeseries",
-          "title": "Free disk space",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
+          "id": 121,
+          "type": "row",
+          "title": "App history and usage",
+          "collapsed": true,
           "gridPos": {
-            "x": 12,
-            "y": 37,
-            "w": 12,
-            "h": 7
+            "x": 0,
+            "y": 21,
+            "w": 24,
+            "h": 1
           },
-          "targets": [
+          "panels": [
             {
-              "refId": "A",
+              "id": 1210,
+              "type": "state-timeline",
+              "title": "When was each app up?",
               "datasource": {
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "node_filesystem_avail_bytes{mountpoint=\"/\"} * on(instance) group_left(nodename) node_uname_info",
-              "legendFormat": "{{nodename}}",
-              "instant": false,
-              "range": true
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "custom": {
-                "fillOpacity": 0,
-                "lineWidth": 2,
-                "showPoints": "never"
+              "gridPos": {
+                "x": 0,
+                "y": 22,
+                "w": 24,
+                "h": 13
               },
-              "min": 0,
-              "unit": "bytes"
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "description": "System disks only. A steady drop means something is filling up."
-        },
-        {
-          "id": 16,
-          "type": "row",
-          "title": "Logs",
-          "collapsed": false,
-          "gridPos": {
-            "x": 0,
-            "y": 44,
-            "w": 24,
-            "h": 1
-          },
-          "panels": []
-        },
-        {
-          "id": 17,
-          "type": "timeseries",
-          "title": "Error lines by app",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
-          "gridPos": {
-            "x": 0,
-            "y": 45,
-            "w": 24,
-            "h": 7
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "loki",
-                "uid": "loki"
+              "targets": [
+                {
+                  "refId": "A",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "prometheus"
+                  },
+                  "expr": "min by(app) (label_replace(label_replace(label_replace(kube_deployment_status_replicas_available{namespace!~\"kube-system|metallb-system|cert-manager|traefik|argocd|monitoring\"} >= bool kube_deployment_spec_replicas, \"app\", \"$1\", \"namespace\", \"(.+)\"), \"app\", \"$1\", \"deployment\", \"(jellyfin|portfolio)\"), \"app\", \"home page\", \"deployment\", \"website\"))",
+                  "legendFormat": "{{app}}",
+                  "instant": false,
+                  "range": true
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "fillOpacity": 75,
+                    "lineWidth": 0
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "green",
+                        "value": 1
+                      }
+                    ]
+                  },
+                  "mappings": [
+                    {
+                      "type": "value",
+                      "options": {
+                        "0": {
+                          "text": "Down",
+                          "color": "red",
+                          "index": 0
+                        },
+                        "1": {
+                          "text": "Up",
+                          "color": "green",
+                          "index": 1
+                        }
+                      }
+                    }
+                  ]
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "argocd"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Argo CD"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "burndown"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Burndown"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "chartdeck"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "ChartDeck"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "cloudflared"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Cloudflare tunnel"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "deployguard"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "DeployGuard"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "homelert"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Homelert"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "home page"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Home page"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "immich"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Immich"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "jellyfin"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k8s-guide"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "k8s guide"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "kosh"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Kosh"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "opencloud"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "OpenCloud"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "portfolio"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Portfolio"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "tg-jellyfin-sync"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin importer"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "vaultwarden"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Vaultwarden"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "world-brief"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "World Brief"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "monitoring"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Monitoring"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "homelab"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin + home page"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "metallb-system"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Networking (MetalLB)"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "kube-system"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Kubernetes itself"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "traefik"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Traefik"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "website"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Portfolio"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "cert-manager"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Certificates"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-master-1"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Master"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-worker-1"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Worker 1"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-worker-2"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Worker 2"
+                      }
+                    ]
+                  }
+                ]
               },
-              "expr": "sum by(namespace) (count_over_time({namespace=~\"$app\"} |~ `(?i)\\b(error|fatal|panic)\\b` [$__auto]))",
-              "legendFormat": "{{namespace}}"
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "min": 0,
-              "custom": {
-                "drawStyle": "bars",
-                "fillOpacity": 70,
-                "lineWidth": 0,
-                "stacking": {
-                  "mode": "normal",
-                  "group": "A"
+              "options": {
+                "mergeValues": true,
+                "showValue": "never",
+                "rowHeight": 0.8,
+                "legend": {
+                  "showLegend": false,
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "single"
                 }
               }
             },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
+            {
+              "id": 1211,
+              "type": "bargauge",
+              "title": "Which apps use the most memory?",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "gridPos": {
+                "x": 0,
+                "y": 35,
+                "w": 12,
+                "h": 10
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "prometheus"
+                  },
+                  "expr": "sort_desc(topk(8, sum by(namespace) (container_memory_working_set_bytes{container!=\"\",image!=\"\"})))",
+                  "legendFormat": "{{namespace}}",
+                  "instant": true,
+                  "range": false
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "min": 0,
+                  "decimals": 1,
+                  "color": {
+                    "mode": "fixed",
+                    "fixedColor": "blue"
+                  },
+                  "unit": "bytes"
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "argocd"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Argo CD"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "burndown"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Burndown"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "chartdeck"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "ChartDeck"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "cloudflared"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Cloudflare tunnel"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "deployguard"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "DeployGuard"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "homelert"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Homelert"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "home page"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Home page"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "immich"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Immich"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "jellyfin"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k8s-guide"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "k8s guide"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "kosh"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Kosh"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "opencloud"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "OpenCloud"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "portfolio"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Portfolio"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "tg-jellyfin-sync"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin importer"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "vaultwarden"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Vaultwarden"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "world-brief"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "World Brief"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "monitoring"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Monitoring"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "homelab"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin + home page"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "metallb-system"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Networking (MetalLB)"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "kube-system"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Kubernetes itself"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "traefik"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Traefik"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "website"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Portfolio"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "cert-manager"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Certificates"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-master-1"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Master"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-worker-1"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Worker 1"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-worker-2"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Worker 2"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "displayMode": "basic",
+                "orientation": "horizontal",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showUnfilled": true,
+                "valueMode": "text"
+              }
             },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
+            {
+              "id": 1212,
+              "type": "bargauge",
+              "title": "Which apps use the most CPU?",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "gridPos": {
+                "x": 12,
+                "y": 35,
+                "w": 12,
+                "h": 10
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "prometheus"
+                  },
+                  "expr": "sort_desc(topk(8, sum by(namespace) (rate(container_cpu_usage_seconds_total{container!=\"\",image!=\"\"}[10m]))))",
+                  "legendFormat": "{{namespace}}",
+                  "instant": true,
+                  "range": false
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "min": 0,
+                  "decimals": 1,
+                  "color": {
+                    "mode": "fixed",
+                    "fixedColor": "blue"
+                  },
+                  "unit": "percentunit"
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "argocd"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Argo CD"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "burndown"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Burndown"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "chartdeck"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "ChartDeck"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "cloudflared"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Cloudflare tunnel"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "deployguard"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "DeployGuard"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "homelert"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Homelert"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "home page"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Home page"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "immich"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Immich"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "jellyfin"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k8s-guide"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "k8s guide"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "kosh"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Kosh"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "opencloud"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "OpenCloud"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "portfolio"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Portfolio"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "tg-jellyfin-sync"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin importer"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "vaultwarden"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Vaultwarden"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "world-brief"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "World Brief"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "monitoring"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Monitoring"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "homelab"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin + home page"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "metallb-system"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Networking (MetalLB)"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "kube-system"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Kubernetes itself"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "traefik"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Traefik"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "website"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Portfolio"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "cert-manager"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Certificates"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-master-1"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Master"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-worker-1"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Worker 1"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-worker-2"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Worker 2"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "displayMode": "basic",
+                "orientation": "horizontal",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showUnfilled": true,
+                "valueMode": "text"
+              },
+              "description": "100% means one CPU core fully busy"
             }
-          },
-          "description": "Lines containing error, fatal or panic. Some apps log these during normal use."
+          ]
         },
         {
-          "id": 18,
-          "type": "logs",
-          "title": "Logs",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
+          "id": 122,
+          "type": "row",
+          "title": "Server history",
+          "collapsed": true,
           "gridPos": {
             "x": 0,
-            "y": 52,
+            "y": 22,
             "w": 24,
-            "h": 14
+            "h": 1
           },
-          "targets": [
+          "panels": [
             {
-              "refId": "A",
+              "id": 1220,
+              "type": "timeseries",
+              "title": "CPU",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "gridPos": {
+                "x": 0,
+                "y": 23,
+                "w": 12,
+                "h": 8
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "prometheus"
+                  },
+                  "expr": "(1 - avg by(instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))) * on(instance) group_left(nodename) node_uname_info",
+                  "legendFormat": "{{nodename}}",
+                  "instant": false,
+                  "range": true
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "fillOpacity": 0,
+                    "lineWidth": 2,
+                    "showPoints": "never"
+                  },
+                  "min": 0,
+                  "max": 1,
+                  "unit": "percentunit"
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "argocd"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Argo CD"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "burndown"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Burndown"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "chartdeck"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "ChartDeck"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "cloudflared"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Cloudflare tunnel"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "deployguard"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "DeployGuard"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "homelert"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Homelert"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "home page"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Home page"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "immich"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Immich"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "jellyfin"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k8s-guide"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "k8s guide"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "kosh"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Kosh"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "opencloud"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "OpenCloud"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "portfolio"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Portfolio"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "tg-jellyfin-sync"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin importer"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "vaultwarden"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Vaultwarden"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "world-brief"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "World Brief"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "monitoring"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Monitoring"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "homelab"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin + home page"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "metallb-system"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Networking (MetalLB)"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "kube-system"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Kubernetes itself"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "traefik"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Traefik"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "website"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Portfolio"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "cert-manager"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Certificates"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-master-1"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Master"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-worker-1"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Worker 1"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-worker-2"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Worker 2"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              }
+            },
+            {
+              "id": 1221,
+              "type": "timeseries",
+              "title": "Memory",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "gridPos": {
+                "x": 12,
+                "y": 23,
+                "w": 12,
+                "h": 8
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "prometheus"
+                  },
+                  "expr": "(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * on(instance) group_left(nodename) node_uname_info",
+                  "legendFormat": "{{nodename}}",
+                  "instant": false,
+                  "range": true
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "fillOpacity": 0,
+                    "lineWidth": 2,
+                    "showPoints": "never"
+                  },
+                  "min": 0,
+                  "max": 1,
+                  "unit": "percentunit"
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "argocd"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Argo CD"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "burndown"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Burndown"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "chartdeck"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "ChartDeck"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "cloudflared"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Cloudflare tunnel"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "deployguard"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "DeployGuard"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "homelert"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Homelert"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "home page"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Home page"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "immich"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Immich"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "jellyfin"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k8s-guide"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "k8s guide"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "kosh"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Kosh"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "opencloud"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "OpenCloud"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "portfolio"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Portfolio"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "tg-jellyfin-sync"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin importer"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "vaultwarden"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Vaultwarden"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "world-brief"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "World Brief"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "monitoring"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Monitoring"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "homelab"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin + home page"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "metallb-system"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Networking (MetalLB)"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "kube-system"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Kubernetes itself"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "traefik"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Traefik"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "website"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Portfolio"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "cert-manager"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Certificates"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-master-1"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Master"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-worker-1"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Worker 1"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-worker-2"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Worker 2"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              }
+            },
+            {
+              "id": 1222,
+              "type": "timeseries",
+              "title": "Disks",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "gridPos": {
+                "x": 0,
+                "y": 31,
+                "w": 12,
+                "h": 8
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "prometheus"
+                  },
+                  "expr": "(1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes) * on(instance) group_left(nodename) node_uname_info",
+                  "legendFormat": "{{nodename}}",
+                  "instant": false,
+                  "range": true
+                },
+                {
+                  "refId": "B",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "prometheus"
+                  },
+                  "expr": "(1 - node_filesystem_avail_bytes{mountpoint=\"/mnt/media\"} / node_filesystem_size_bytes) * on(instance) group_left(nodename) node_uname_info",
+                  "legendFormat": "Media drive",
+                  "instant": false,
+                  "range": true
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "fillOpacity": 0,
+                    "lineWidth": 2,
+                    "showPoints": "never"
+                  },
+                  "min": 0,
+                  "max": 1,
+                  "unit": "percentunit"
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "argocd"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Argo CD"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "burndown"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Burndown"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "chartdeck"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "ChartDeck"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "cloudflared"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Cloudflare tunnel"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "deployguard"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "DeployGuard"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "homelert"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Homelert"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "home page"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Home page"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "immich"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Immich"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "jellyfin"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k8s-guide"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "k8s guide"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "kosh"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Kosh"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "opencloud"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "OpenCloud"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "portfolio"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Portfolio"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "tg-jellyfin-sync"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin importer"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "vaultwarden"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Vaultwarden"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "world-brief"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "World Brief"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "monitoring"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Monitoring"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "homelab"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin + home page"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "metallb-system"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Networking (MetalLB)"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "kube-system"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Kubernetes itself"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "traefik"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Traefik"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "website"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Portfolio"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "cert-manager"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Certificates"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-master-1"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Master"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-worker-1"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Worker 1"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-worker-2"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Worker 2"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              }
+            },
+            {
+              "id": 1223,
+              "type": "timeseries",
+              "title": "Network use",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "gridPos": {
+                "x": 12,
+                "y": 31,
+                "w": 12,
+                "h": 8
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "prometheus"
+                  },
+                  "expr": "sum by(instance) (rate(node_network_receive_bytes_total{device=\"eth0\"}[5m]) + rate(node_network_transmit_bytes_total{device=\"eth0\"}[5m])) * on(instance) group_left(nodename) node_uname_info",
+                  "legendFormat": "{{nodename}}",
+                  "instant": false,
+                  "range": true
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "fillOpacity": 0,
+                    "lineWidth": 2,
+                    "showPoints": "never"
+                  },
+                  "min": 0,
+                  "unit": "Bps"
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "argocd"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Argo CD"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "burndown"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Burndown"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "chartdeck"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "ChartDeck"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "cloudflared"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Cloudflare tunnel"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "deployguard"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "DeployGuard"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "homelert"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Homelert"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "home page"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Home page"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "immich"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Immich"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "jellyfin"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k8s-guide"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "k8s guide"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "kosh"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Kosh"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "opencloud"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "OpenCloud"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "portfolio"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Portfolio"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "tg-jellyfin-sync"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin importer"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "vaultwarden"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Vaultwarden"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "world-brief"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "World Brief"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "monitoring"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Monitoring"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "homelab"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin + home page"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "metallb-system"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Networking (MetalLB)"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "kube-system"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Kubernetes itself"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "traefik"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Traefik"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "website"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Portfolio"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "cert-manager"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Certificates"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-master-1"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Master"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-worker-1"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Worker 1"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-worker-2"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Worker 2"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": 123,
+          "type": "row",
+          "title": "Logs",
+          "collapsed": true,
+          "gridPos": {
+            "x": 0,
+            "y": 23,
+            "w": 24,
+            "h": 1
+          },
+          "panels": [
+            {
+              "id": 1230,
+              "type": "timeseries",
+              "title": "Errors by app",
               "datasource": {
                 "type": "loki",
                 "uid": "loki"
               },
-              "expr": "{namespace=~\"$app\"} |~ `(?i)$search`",
-              "legendFormat": ""
+              "gridPos": {
+                "x": 0,
+                "y": 24,
+                "w": 24,
+                "h": 7
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "datasource": {
+                    "type": "loki",
+                    "uid": "loki"
+                  },
+                  "expr": "sum by(namespace) (count_over_time({namespace=~\"$app\"} |~ `(?i)\\b(error|fatal|panic)\\b` [$__auto]))",
+                  "legendFormat": "{{namespace}}"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "min": 0,
+                  "decimals": 0,
+                  "custom": {
+                    "drawStyle": "bars",
+                    "fillOpacity": 70,
+                    "lineWidth": 0,
+                    "stacking": {
+                      "mode": "normal",
+                      "group": "A"
+                    }
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "argocd"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Argo CD"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "burndown"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Burndown"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "chartdeck"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "ChartDeck"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "cloudflared"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Cloudflare tunnel"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "deployguard"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "DeployGuard"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "homelert"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Homelert"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "home page"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Home page"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "immich"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Immich"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "jellyfin"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k8s-guide"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "k8s guide"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "kosh"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Kosh"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "opencloud"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "OpenCloud"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "portfolio"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Portfolio"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "tg-jellyfin-sync"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin importer"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "vaultwarden"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Vaultwarden"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "world-brief"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "World Brief"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "monitoring"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Monitoring"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "homelab"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Jellyfin + home page"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "metallb-system"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Networking (MetalLB)"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "kube-system"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Kubernetes itself"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "traefik"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Traefik"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "website"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Portfolio"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "cert-manager"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Certificates"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-master-1"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Master"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-worker-1"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Worker 1"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "k3s-worker-2"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Worker 2"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "description": "A few errors are normal. Look for a sudden jump."
+            },
+            {
+              "id": 1231,
+              "type": "logs",
+              "title": "Log lines",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "gridPos": {
+                "x": 0,
+                "y": 31,
+                "w": 24,
+                "h": 14
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "datasource": {
+                    "type": "loki",
+                    "uid": "loki"
+                  },
+                  "expr": "{namespace=~\"$app\"} |~ `(?i)$search`",
+                  "legendFormat": ""
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              },
+              "options": {
+                "showTime": true,
+                "wrapLogMessage": true,
+                "enableLogDetails": true,
+                "sortOrder": "Descending",
+                "dedupStrategy": "none"
+              },
+              "description": "Choose an app and type a word at the top of the page to filter"
             }
-          ],
-          "fieldConfig": {
-            "defaults": {},
-            "overrides": []
-          },
-          "options": {
-            "showTime": true,
-            "wrapLogMessage": true,
-            "enableLogDetails": true,
-            "sortOrder": "Descending",
-            "dedupStrategy": "none"
-          },
-          "description": "Choose an app and type a word at the top of the page to filter"
+          ]
         }
       ],
       "templating": {
         "list": [
           {
             "name": "app",
-            "label": "App (logs)",
+            "label": "Logs: app",
             "type": "query",
             "datasource": {
               "type": "loki",
@@ -983,7 +4950,7 @@ data:
           },
           {
             "name": "search",
-            "label": "Search logs",
+            "label": "Logs: find",
             "type": "textbox",
             "query": "",
             "current": {
