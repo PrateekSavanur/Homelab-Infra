@@ -26,7 +26,11 @@ data:
         labels:
           severity: critical
         annotations:
-          summary: '{{ .Labels.namespace }}: {{ .Labels.deployment }} is down'
+          is: is down
+          fixed: is back
+          why: '{{ if eq .Values.B.Value 1.0 }}couldn''t download its image{{ else if eq .Values.B.Value 2.0 }}no server can run it{{ else if eq .Values.B.Value 3.0 }}a setting or secret it needs is missing{{ else if eq .Values.B.Value 4.0 }}keeps running out of memory{{ else if eq .Values.B.Value 5.0 }}keeps crashing after it starts{{ else if eq .Values.B.Value 6.0 }}stuck while starting{{ else if eq .Values.B.Value 7.0 }}running, but not answering its health check{{ else }}not known, it isn''t running{{ end }}'
+          try: '{{ if eq .Values.B.Value 1.0 }}check the internet connection and the image name in Git{{ else if eq .Values.B.Value 2.0 }}check that all servers are online and have free memory{{ else if eq .Values.B.Value 3.0 }}check what changed in the last deploy{{ else if eq .Values.B.Value 4.0 }}raise its memory limit{{ else if eq .Values.B.Value 5.0 }}check the logs for the last error{{ else if eq .Values.B.Value 6.0 }}check its storage, then restart it{{ else if eq .Values.B.Value 7.0 }}check the logs, then restart it{{ else }}check the logs, then restart it{{ end }}'
+          wait: 2m
         data:
         - refId: A
           relativeTimeRange:
@@ -36,6 +40,17 @@ data:
           model:
             refId: A
             expr: sum by(namespace, deployment) (kube_deployment_spec_replicas - kube_deployment_status_replicas_available)
+            instant: true
+            range: false
+        - refId: B
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: B
+            expr: max by(namespace, deployment) (label_replace((1 * (max by(namespace, pod) (kube_pod_container_status_waiting_reason{reason=~"ImagePullBackOff|ErrImagePull|InvalidImageName"}) == 1)) or (2 * (max by(namespace, pod) (kube_pod_status_unschedulable) == 1)) or (3 * (max by(namespace, pod) (kube_pod_container_status_waiting_reason{reason=~"CreateContainerConfigError|CreateContainerError"}) == 1)) or (4 * ((max by(namespace, pod) (kube_pod_container_status_last_terminated_reason{reason="OOMKilled"}) == 1) and on(namespace, pod) (max by(namespace, pod) (kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"}) == 1))) or (5 * (max by(namespace, pod) (kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"}) == 1)) or (6 * (max by(namespace, pod) (kube_pod_container_status_waiting_reason{reason="ContainerCreating"}) == 1)) or (7 * (max by(namespace, pod) (kube_pod_status_phase{phase="Running"}) == 1 unless on(namespace, pod) max by(namespace, pod) (kube_pod_status_ready{condition="true"})
+              == 1)), "deployment", "$1", "pod", "(.+)-[a-z0-9]+-[a-z0-9]+")) or 0 * sum by(namespace, deployment) (kube_deployment_spec_replicas - kube_deployment_status_replicas_available)
             instant: true
             range: false
         - refId: C
@@ -58,7 +73,11 @@ data:
         labels:
           severity: critical
         annotations:
-          summary: '{{ .Labels.namespace }}: {{ .Labels.statefulset }} is down'
+          is: is down
+          fixed: is back
+          why: '{{ if eq .Values.B.Value 1.0 }}couldn''t download its image{{ else if eq .Values.B.Value 2.0 }}no server can run it{{ else if eq .Values.B.Value 3.0 }}a setting or secret it needs is missing{{ else if eq .Values.B.Value 4.0 }}keeps running out of memory{{ else if eq .Values.B.Value 5.0 }}keeps crashing after it starts{{ else if eq .Values.B.Value 6.0 }}stuck while starting{{ else if eq .Values.B.Value 7.0 }}running, but not answering its health check{{ else }}not known, it isn''t running{{ end }}'
+          try: '{{ if eq .Values.B.Value 1.0 }}check the internet connection and the image name in Git{{ else if eq .Values.B.Value 2.0 }}check that all servers are online and have free memory{{ else if eq .Values.B.Value 3.0 }}check what changed in the last deploy{{ else if eq .Values.B.Value 4.0 }}raise its memory limit{{ else if eq .Values.B.Value 5.0 }}check the logs for the last error{{ else if eq .Values.B.Value 6.0 }}check its storage, then restart it{{ else if eq .Values.B.Value 7.0 }}check the logs, then restart it{{ else }}check the logs, then restart it{{ end }}'
+          wait: 2m
         data:
         - refId: A
           relativeTimeRange:
@@ -68,6 +87,17 @@ data:
           model:
             refId: A
             expr: sum by(namespace, statefulset) (kube_statefulset_replicas - kube_statefulset_status_replicas_ready)
+            instant: true
+            range: false
+        - refId: B
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: B
+            expr: max by(namespace, statefulset) (label_replace((1 * (max by(namespace, pod) (kube_pod_container_status_waiting_reason{reason=~"ImagePullBackOff|ErrImagePull|InvalidImageName"}) == 1)) or (2 * (max by(namespace, pod) (kube_pod_status_unschedulable) == 1)) or (3 * (max by(namespace, pod) (kube_pod_container_status_waiting_reason{reason=~"CreateContainerConfigError|CreateContainerError"}) == 1)) or (4 * ((max by(namespace, pod) (kube_pod_container_status_last_terminated_reason{reason="OOMKilled"}) == 1) and on(namespace, pod) (max by(namespace, pod) (kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"}) == 1))) or (5 * (max by(namespace, pod) (kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"}) == 1)) or (6 * (max by(namespace, pod) (kube_pod_container_status_waiting_reason{reason="ContainerCreating"}) == 1)) or (7 * (max by(namespace, pod) (kube_pod_status_phase{phase="Running"}) == 1 unless on(namespace, pod) max by(namespace, pod) (kube_pod_status_ready{condition="true"})
+              == 1)), "statefulset", "$1", "pod", "(.+)-[0-9]+")) or 0 * sum by(namespace, statefulset) (kube_statefulset_replicas - kube_statefulset_status_replicas_ready)
             instant: true
             range: false
         - refId: C
@@ -90,7 +120,11 @@ data:
         labels:
           severity: critical
         annotations:
-          summary: '{{ .Labels.instance }} is not answering'
+          is: isn't answering
+          fixed: is answering again
+          why: its page doesn't open, even if the app is running
+          try: open it yourself, then check its logs
+          wait: 3m
         data:
         - refId: A
           relativeTimeRange:
@@ -122,7 +156,11 @@ data:
         labels:
           severity: critical
         annotations:
-          summary: '{{ .Labels.namespace }}: {{ .Labels.pod }} keeps restarting'
+          is: keeps restarting
+          fixed: has stopped restarting
+          why: it restarted {{ printf "%.0f" .Values.A.Value }} times in 30 minutes
+          try: check the logs for the last error
+          wait: 0s
         data:
         - refId: A
           relativeTimeRange:
@@ -154,7 +192,11 @@ data:
         labels:
           severity: critical
         annotations:
-          summary: '{{ .Labels.namespace }}: {{ .Labels.container }} ran out of memory and was restarted'
+          is: ran out of memory
+          fixed: is steady again
+          why: it used more memory than its limit, so it was restarted
+          try: raise its memory limit if this keeps happening
+          wait: 0s
         data:
         - refId: A
           relativeTimeRange:
@@ -186,7 +228,11 @@ data:
         labels:
           severity: critical
         annotations:
-          summary: '{{ if .Labels.node }}Server {{ .Labels.node }} is offline{{ else }}Monitoring has stopped receiving data{{ end }}'
+          is: '{{ if .Labels.node }}is offline{{ else }}has stopped receiving data{{ end }}'
+          fixed: '{{ if .Labels.node }}is back online{{ else }}is receiving data again{{ end }}'
+          why: '{{ if .Labels.node }}it stopped responding to the cluster{{ else }}Prometheus isn''t answering, so other alerts may be missed{{ end }}'
+          try: '{{ if .Labels.node }}check the VM in Proxmox{{ else }}check Prometheus in Argo CD{{ end }}'
+          wait: 3m
         data:
         - refId: A
           relativeTimeRange:
@@ -218,7 +264,11 @@ data:
         labels:
           severity: warning
         annotations:
-          summary: '{{ .Labels.nodename }} disk {{ .Labels.mountpoint }} is {{ humanizePercentage .Values.A.Value }} full'
+          is: is running out of disk space
+          fixed: has enough disk space again
+          why: its {{ if eq .Labels.mountpoint "/" }}system disk{{ else }}media drive{{ end }} is {{ printf "%.0f" .Values.A.Value }}% full
+          try: delete old files or unused images
+          wait: 15m
         data:
         - refId: A
           relativeTimeRange:
@@ -227,7 +277,7 @@ data:
           datasourceUid: prometheus
           model:
             refId: A
-            expr: max by(nodename, mountpoint) ((1 - node_filesystem_avail_bytes{mountpoint=~"/|/mnt/media"} / node_filesystem_size_bytes) * on(instance) group_left(nodename) node_uname_info)
+            expr: 100 * max by(nodename, mountpoint) ((1 - node_filesystem_avail_bytes{mountpoint=~"/|/mnt/media"} / node_filesystem_size_bytes) * on(instance) group_left(nodename) node_uname_info)
             instant: true
             range: false
         - refId: C
@@ -240,7 +290,7 @@ data:
             - evaluator:
                 type: gt
                 params:
-                - 0.85
+                - 85
       - uid: disk-filling
         title: Disk filling up
         condition: C
@@ -250,7 +300,11 @@ data:
         labels:
           severity: warning
         annotations:
-          summary: '{{ .Labels.nodename }} disk {{ .Labels.mountpoint }} will be full within 3 days at this rate'
+          is: is filling up fast
+          fixed: is no longer filling up fast
+          why: at this rate its {{ if eq .Labels.mountpoint "/" }}system disk{{ else }}media drive{{ end }} will be full within 3 days
+          try: find what's growing, often logs, backups or downloads
+          wait: 1h
         data:
         - refId: A
           relativeTimeRange:
@@ -282,7 +336,11 @@ data:
         labels:
           severity: warning
         annotations:
-          summary: '{{ .Labels.nodename }} is using {{ humanizePercentage .Values.A.Value }} of its memory'
+          is: is low on memory
+          fixed: has enough memory again
+          why: '{{ printf "%.0f" .Values.A.Value }}% of its memory is in use'
+          try: see which app uses the most on the dashboard
+          wait: 10m
         data:
         - refId: A
           relativeTimeRange:
@@ -291,7 +349,7 @@ data:
           datasourceUid: prometheus
           model:
             refId: A
-            expr: max by(nodename) ((1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * on(instance) group_left(nodename) node_uname_info)
+            expr: 100 * max by(nodename) ((1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * on(instance) group_left(nodename) node_uname_info)
             instant: true
             range: false
         - refId: C
@@ -304,7 +362,7 @@ data:
             - evaluator:
                 type: gt
                 params:
-                - 0.9
+                - 90
       - uid: cpu-high
         title: Server CPU busy
         condition: C
@@ -314,7 +372,11 @@ data:
         labels:
           severity: warning
         annotations:
-          summary: '{{ .Labels.nodename }} has been using {{ humanizePercentage .Values.A.Value }} of its CPU for 15 minutes'
+          is: has been very busy for 15 minutes
+          fixed: has calmed down
+          why: '{{ printf "%.0f" .Values.A.Value }}% of its CPU is in use'
+          try: see which app uses the most on the dashboard
+          wait: 15m
         data:
         - refId: A
           relativeTimeRange:
@@ -323,7 +385,7 @@ data:
           datasourceUid: prometheus
           model:
             refId: A
-            expr: max by(nodename) ((1 - avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))) * on(instance) group_left(nodename) node_uname_info)
+            expr: 100 * max by(nodename) ((1 - avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))) * on(instance) group_left(nodename) node_uname_info)
             instant: true
             range: false
         - refId: C
@@ -336,7 +398,7 @@ data:
             - evaluator:
                 type: gt
                 params:
-                - 0.9
+                - 90
       - uid: log-errors
         title: Unusual number of errors
         condition: C
@@ -346,7 +408,11 @@ data:
         labels:
           severity: warning
         annotations:
-          summary: '{{ .Labels.namespace }} logged {{ printf "%.0f" .Values.A.Value }} errors in 10 minutes'
+          is: is logging a lot of errors
+          fixed: is back to normal
+          why: '{{ printf "%.0f" .Values.A.Value }} errors in 10 minutes'
+          try: check the logs to see what it's complaining about
+          wait: 0s
         data:
         - refId: A
           relativeTimeRange:
@@ -380,7 +446,7 @@ data:
           bottoken: $TELEGRAM_BOT_TOKEN
           chatid: $TELEGRAM_CHAT_ID
           message: '{{ template "homelab" . }}'
-          parse_mode: None
+          parse_mode: HTML
           disable_web_page_preview: true
     policies:
     - orgId: 1
@@ -394,9 +460,23 @@ data:
     - orgId: 1
       name: homelab
       template: |
+        {{ define "friendly" }}{{ if eq . "argocd" }}Argo CD{{ else if eq . "burndown" }}Burndown{{ else if eq . "cert-manager" }}Certificates{{ else if eq . "chartdeck" }}ChartDeck{{ else if eq . "cloudflared" }}Cloudflare tunnel{{ else if eq . "deployguard" }}DeployGuard{{ else if eq . "homelert" }}Homelert{{ else if eq . "immich" }}Immich{{ else if eq . "k8s-guide" }}k8s guide{{ else if eq . "kosh" }}Kosh{{ else if eq . "kube-system" }}Kubernetes{{ else if eq . "metallb-system" }}Networking (MetalLB){{ else if eq . "monitoring" }}Monitoring{{ else if eq . "opencloud" }}OpenCloud{{ else if eq . "tg-jellyfin-sync" }}Jellyfin importer{{ else if eq . "traefik" }}Traefik{{ else if eq . "vaultwarden" }}Vaultwarden{{ else if eq . "website" }}Portfolio{{ else if eq . "world-brief" }}World Brief{{ else if eq . "k3s-master-1" }}Master{{ else if eq . "k3s-worker-1" }}Worker 1{{ else if eq . "k3s-worker-2" }}Worker 2{{ else if eq . "https://prateeksavanur.dev" }}Portfolio{{ else if eq . "http://jellyfin.homelab.svc.cluster.local:8096/health" }}Jellyfin{{ else if eq . "http://192.168.68.50/login.html" }}AdGuard{{ else }}{{ . }}{{ end }}{{ end }}
+        {{ define "name" }}{{ if eq .Labels.namespace "homelab" }}{{ if eq .Labels.deployment "jellyfin" }}Jellyfin{{ else if eq .Labels.deployment "website" }}Home page{{ else }}Jellyfin or the home page{{ end }}{{ else if .Labels.namespace }}{{ template "friendly" .Labels.namespace }}{{ else if .Labels.node }}{{ template "friendly" .Labels.node }}{{ else if .Labels.nodename }}{{ template "friendly" .Labels.nodename }}{{ else if .Labels.instance }}{{ template "friendly" .Labels.instance }}{{ else }}Monitoring{{ end }}{{ end }}
+        {{ define "part" }}{{ if .Labels.deployment }}{{ if and (ne .Labels.deployment .Labels.namespace) (ne .Labels.namespace "homelab") }}
+        Part: {{ .Labels.deployment }}{{ end }}{{ else if .Labels.statefulset }}
+        Part: {{ .Labels.statefulset }}{{ else if .Labels.pod }}
+        Part: {{ .Labels.pod }}{{ end }}{{ end }}
+        {{ define "began" }}{{ if eq .Annotations.wait "2m" }}{{ (.StartsAt.Add -120000000000) | tz "Asia/Kolkata" | date "15:04" }}{{ else if eq .Annotations.wait "3m" }}{{ (.StartsAt.Add -180000000000) | tz "Asia/Kolkata" | date "15:04" }}{{ else }}{{ .StartsAt | tz "Asia/Kolkata" | date "15:04" }}{{ end }}{{ end }}
         {{ define "homelab" -}}
-        {{ range .Alerts.Firing }}{{ if eq .Labels.severity "critical" }}🔴{{ else }}⚠️{{ end }} {{ .Annotations.summary }}
-        {{ end }}{{ range .Alerts.Resolved }}✅ Fixed: {{ .Annotations.summary }}
-        {{ end }}{{ if .Alerts.Firing }}
-        https://grafana.home.prateeksavanur.dev/d/homelab{{ end }}
+        {{ range .Alerts.Firing }}{{ if eq .Labels.severity "critical" }}🔴{{ else }}⚠️{{ end }} <b>{{ template "name" . }} {{ .Annotations.is }}</b>{{ template "part" . }}
+        Why: {{ .Annotations.why }}
+        Since: about {{ template "began" . }}
+
+        Try: {{ .Annotations.try }}
+        {{ if .Labels.namespace }}<a href="https://grafana.home.prateeksavanur.dev/d/homelab-logs?var-app={{ .Labels.namespace }}">Logs</a> · {{ end }}<a href="https://grafana.home.prateeksavanur.dev/d/homelab">Dashboard</a>{{ if .SilenceURL }} · <a href="{{ .SilenceURL | html }}">Mute</a>{{ end }}
+
+        {{ end }}{{ range .Alerts.Resolved }}✅ <b>{{ template "name" . }} {{ .Annotations.fixed }}</b>{{ template "part" . }}
+        From about {{ template "began" . }} to {{ .EndsAt | tz "Asia/Kolkata" | date "15:04" }}
+
+        {{ end }}
         {{- end }}
