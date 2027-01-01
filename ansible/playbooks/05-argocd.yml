@@ -40,3 +40,9 @@
   become: true
   roles:
     - adguard
+
+- name: Create Grafana Secret (app itself is deployed by ArgoCD)
+  hosts: k3s_master
+  become: true
+  roles:
+    - monitoring

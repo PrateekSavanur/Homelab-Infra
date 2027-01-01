@@ -1,0 +1,69 @@
+# Secrets (KOSH_TOKEN, Binance/CoinDCX read-only keys) come from the kosh-secrets Secret,
+# created with kubectl from the website's env file — not tracked in git.
+# Image is built locally from CodingStuff/homelab/services/kosh/website and imported into k3s-worker-2's
+# containerd (no registry), hence imagePullPolicy: Never + the media-node pin.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kosh
+  namespace: kosh
+  labels:
+    app: kosh
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate          # SQLite — never run two pods against the same DB
+  selector:
+    matchLabels:
+      app: kosh
+  template:
+    metadata:
+      labels:
+        app: kosh
+    spec:
+      nodeSelector:
+        storage-type: media
+      securityContext:
+        fsGroup: 1001       # image runs as uid 1001 (kosh); make the PVC writable
+      containers:
+        - name: kosh
+          image: docker.io/library/kosh-web:20261114-1204
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 3000
+          env:
+            - name: TZ
+              value: Asia/Kolkata
+            - name: KOSH_DATA_DIR
+              value: /data
+            - name: KOSH_SYNC
+              value: "on"
+          envFrom:
+            - secretRef:
+                name: kosh-secrets
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "1"
+              memory: "512Mi"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: kosh-data

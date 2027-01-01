@@ -206,6 +206,9 @@
         - {{ burndown_repo_url }}
         - {{ chartdeck_repo_url }}
         - {{ world_brief_repo_url }}
+        - https://prometheus-community.github.io/helm-charts
+        - https://grafana-community.github.io/helm-charts
+        - https://grafana.github.io/helm-charts
       destinations:
         - namespace: "*"
           server: https://kubernetes.default.svc

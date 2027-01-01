@@ -1,0 +1,50 @@
+# Nightly backup: consistent SQLite snapshot of kosh.db → HDD on the media node. Keeps 30 days.
+# Protects against SSD/PVC loss only — copy /mnt/media/backups offsite too.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: kosh-backup
+  namespace: kosh
+spec:
+  schedule: "45 3 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          nodeSelector:
+            storage-type: media
+          containers:
+            - name: backup
+              image: alpine:3.24.2
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  apk add --no-cache sqlite >/dev/null
+                  ts=$(date +%Y%m%d-%H%M%S)
+                  work=/backup/.tmp-$ts
+                  mkdir -p "$work"
+                  sqlite3 /data/kosh.db ".backup '$work/kosh.db'"
+                  sqlite3 "$work/kosh.db" "PRAGMA integrity_check;" | grep -qx ok
+                  tar -czf "/backup/kosh-$ts.tar.gz" -C "$work" .
+                  rm -rf "$work"
+                  find /backup -name 'kosh-*.tar.gz' -mtime +30 -delete
+                  echo "backup ok: kosh-$ts.tar.gz"
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+                - name: backup
+                  mountPath: /backup
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: kosh-data
+            - name: backup
+              hostPath:
+                path: /mnt/media/backups/kosh
+                type: DirectoryOrCreate

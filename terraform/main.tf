@@ -173,6 +173,87 @@ resource "proxmox_virtual_environment_vm" "k3s_worker" {
   }
 }
 
+resource "proxmox_virtual_environment_vm" "remote_connection_server" {
+  count = 1
+  name = "remote-connection-server"
+  description = "Server to manage other vms"
+
+  node_name = var.proxmox_node
+  vm_id = var.remote_connection_server_id
+  tags = ["remote", "rds", "homelab"]
+
+  on_boot = true
+
+  # iothread on the disk only takes effect with virtio-scsi-single
+  scsi_hardware = "virtio-scsi-single"
+
+  clone {
+    vm_id = var.vm_template_id
+    full = true
+    retries = 3
+  }
+
+  agent {
+    enabled = true
+    trim = true
+  }
+
+  cpu {
+    cores = 4
+    sockets = 1
+    type = "host"
+  }
+
+  memory {
+    dedicated = 4096
+    floating = 1024
+  }
+
+  disk {
+    datastore_id = var.storage_ssd
+    interface    = "scsi0"
+    size         = 20
+    discard      = "on"
+    iothread     = true
+  }
+
+  initialization {
+    ip_config {
+      ipv4 {
+        address = "${var.remote_server_ip}"
+        gateway = var.gateway
+      }
+    }
+
+    user_account {
+      username = var.vm_user
+      keys = [trimspace(var.ssh_public_key)]
+    }
+
+    dns {
+      servers = [var.adguard_ip]
+      domain = "homelab.local"
+    }
+
+  }
+
+  network_device {
+    bridge = var.network_bridge
+    model  = "virtio"
+  }
+
+  operating_system {
+    type = "l26"
+  }
+
+  startup {
+    order      = 3
+    up_delay   = 15
+    down_delay = 10
+  }
+
+}
+
 # ==============================================================
 # AdGuard Home LXC Container
 # 2 vCPU | 1 GB RAM | 8 GB SSD

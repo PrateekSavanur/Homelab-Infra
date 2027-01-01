@@ -91,6 +91,12 @@ variable "k3s_worker_ips" {
   default     = ["192.168.68.111", "192.168.68.112"]
 }
 
+variable "remote_server_ip" {
+  description = "Static IP for the remote server"
+  type        = string
+  default     = "192.168.68.114"
+}
+
 variable "adguard_ip" {
   description = "Static IP for the AdGuard Home LXC container"
   type        = string
@@ -122,6 +128,12 @@ variable "worker_vm_id_start" {
   description = "Starting Proxmox VM ID for workers (workers get IDs 101, 102, …)"
   type        = number
   default     = 101
+}
+
+variable "remote_connection_server_id" {
+  description = "Proxmox VM ID for remote_connection_server"
+  type = number
+  default = 104
 }
 
 variable "adguard_ct_id" {

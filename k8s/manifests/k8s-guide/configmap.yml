@@ -1,0 +1,223 @@
+apiVersion: v1
+data:
+  default.conf: |
+    server {
+      listen 8080;
+      absolute_redirect off;
+      root /usr/share/nginx/html;
+      index index.html;
+      location / {
+        try_files $uri $uri/ =404;
+        add_header Cache-Control "public, max-age=300";
+        add_header X-Content-Type-Options nosniff;
+      }
+      location = /healthz { access_log off; return 200 "ok"; }
+    }
+  index.html: |-
+    <!DOCTYPE html>
+    <html lang="en"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CKA Kubernetes Kinds</title>
+    <meta name="description" content="A study deck for the CKA exam: every Kubernetes kind with a memory hook, minimal YAML and the kubectl command to generate it.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+    /* VOICE: friendly, focused study tool - one thing on screen at a time
+       IDEA: a deck of kind cards; the map is the deck, clicking deals one card
+       PICTURE: the grouped kinds map on home; a single focused card with its memory hook up top
+       COLOUR and TYPE: Kubernetes blue #326CE5, white, warm yellow #FFD45C for memory hooks; Inter Tight + Inter + JetBrains Mono
+       LAYOUT: slim blue bar with 2 tabs -> one view at a time (Kinds map / one kind / Basics) */
+    :root{color-scheme:light dark;
+    --bg:light-dark(#f6f8fc,#0d1422);--ink:light-dark(#152036,#e6ecf7);--mute:light-dark(#5b6b85,#9aa9c2);
+    --blue:#326CE5;--blue-ink:light-dark(#1f4fb8,#8fb2ff);--soft:light-dark(#eaf0fd,#172644);
+    --line:light-dark(#d9e2f3,#26375a);--code:light-dark(#f4f6fb,#0a1020);--codeink:light-dark(#1d2a44,#d6e1f5);
+    --cmt:light-dark(#7a8aa5,#7f93b5);--card:light-dark(#ffffff,#121c30);
+    --hook:light-dark(#fff6d6,#3a3112);--hookline:light-dark(#f1cf5a,#8a7426);
+    --ok:light-dark(#127a4a,#5fd39a);--okbg:light-dark(#e3f6ec,#123526);--bad:light-dark(#b42318,#ff8a80);--badbg:light-dark(#fdecea,#3d1714)}
+    :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+    *{box-sizing:border-box;min-width:0}
+    body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+    h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0}
+    code,pre{font-family:"JetBrains Mono",ui-monospace,monospace}
+    code{overflow-wrap:anywhere;font-size:.9em}
+    .wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,16px)}
+    button{font:inherit;font-size:14px;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+    button:hover{border-color:var(--blue)}
+    :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+    .primary{background:var(--blue);border-color:var(--blue);color:#fff}
+    /* top bar */
+    header{background:var(--blue);color:#fff;position:sticky;top:0;z-index:5}
+    header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;min-height:64px;padding-block:8px}
+    header h1{font-size:20px;margin-right:auto}
+    nav{display:flex;gap:4px;flex-wrap:wrap}
+    nav button{background:transparent;border-color:transparent;color:#dfe8fc}
+    nav a{display:flex;align-items:center;padding:0 16px;font-size:14px;font-weight:600;color:#dfe8fc;text-decoration:none}
+    nav a:hover{text-decoration:underline}
+    nav button[aria-current=true]{background:#fff;color:var(--blue)}
+    main.wrap{padding-top:28px;padding-bottom:60px}
+    .view[hidden]{display:none}
+    .lead{color:var(--mute);margin:6px 0 20px;max-width:70ch}
+    h2{font-size:clamp(26px,3.4vw,34px)}
+    /* map */
+    .map{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px}
+    .grp{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:16px}
+    .grp h3{font-size:17px;color:var(--blue-ink)}
+    .grp p{margin:2px 0 10px;color:var(--mute);font-size:13px}
+    .kbtn{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:9px 6px;min-height:0;font-weight:400}
+    .kbtn:hover{background:var(--soft);border-radius:8px}
+    .kbtn strong{display:block;font-weight:600;font-size:15px}
+    .kbtn span{color:var(--mute);font-size:13.5px}
+    /* focused card */
+    .topline{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+    .pn{display:flex;gap:8px}.pn button{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .topline .crumb{color:var(--mute);font-size:14px;margin-right:auto}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,3vw,32px)}
+    .title{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline}
+    .title h2{font-size:clamp(30px,4.5vw,44px)}
+    .tag{font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--soft);color:var(--blue-ink);white-space:nowrap}
+    .what{font-size:18px;margin:10px 0 18px}
+    .hook{background:var(--hook);border:1px solid var(--hookline);border-radius:12px;padding:14px 16px;margin-bottom:22px}
+    .hook b{display:block;font-size:13px;margin-bottom:2px}
+    .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:24px;align-items:start}
+    @media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+    .cols h4{margin:0 0 4px;font-size:14px}
+    .cols ul{margin:0;padding-left:20px}
+    .blk{margin-bottom:16px}
+    .meta{font-size:14px;color:var(--mute)}.meta code{color:var(--ink)}
+    .like{background:var(--soft);border-radius:10px;padding:10px 14px;font-size:14.5px}
+    pre{background:var(--code);color:var(--codeink);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0;overflow-x:auto;font-size:13.5px;line-height:1.55}
+    pre.wrapl{white-space:pre-wrap}
+    pre .c{color:var(--cmt)}
+    .codehead{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:8px}
+    .codehead div{display:flex;gap:6px}
+    .codehead button{min-height:36px;padding:0 12px;font-size:13px}
+    .hidden-yaml{border:2px dashed var(--line);border-radius:10px;padding:22px 18px;text-align:center;color:var(--mute);font-size:14.5px}
+    .hidden-yaml p{margin:0 0 12px}
+    .keys{font-size:13px;color:var(--mute);margin-top:14px}
+    /* basics */
+    .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:24px;align-items:start}
+    @media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+    table{width:100%;border-collapse:collapse;font-size:14px;background:var(--card)}
+    th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+    th{background:var(--soft)}
+    td:first-child{white-space:nowrap}
+    .note{font-size:14px;color:var(--mute)}
+    .scroll{overflow-x:auto}
+    @media(max-width:600px){.pn{width:100%}.pn button{flex:1 1 0;max-width:none}header h1{font-size:18px}nav button{padding:0 10px}td:first-child{white-space:normal}.title h2{font-size:30px}}
+    </style></head><body>
+
+    <header><div class="wrap">
+      <h1>CKA Kubernetes Kinds</h1>
+      <nav aria-label="Sections">
+        <button type="button" data-tab="home">All kinds</button>
+        <button type="button" data-tab="basics">Basics</button>
+        <a href="/rsa/">RSA lab</a>
+      </nav>
+    </div></header>
+
+    <main class="wrap">
+      <section class="view" id="v-home">
+        <h2>All kinds at a glance</h2>
+        <p class="lead">Click any kind to study it on its own. Each one comes with a memory hook from one story: <b>Kubernetes is a restaurant chain</b>.</p>
+        <div class="map" id="map"></div>
+      </section>
+
+      <section class="view" id="v-kind" hidden></section>
+
+      <section class="view" id="v-basics" hidden>
+        <div class="two">
+          <div>
+            <h2>Every YAML has the same 4 parts</h2>
+            <p class="lead">Only <code>spec</code> changes from kind to kind. A few kinds use another name instead: <code>data</code> (ConfigMap, Secret), <code>rules</code> (Role), <code>subjects</code> + <code>roleRef</code> (bindings).</p>
+            <pre id="skel"></pre>
+          </div>
+          <div>
+            <h2>API groups at a glance</h2>
+            <p class="lead">What to write in <code>apiVersion</code>.</p>
+            <div class="scroll"><table><thead><tr><th>apiVersion</th><th>Kinds</th></tr></thead><tbody><tr><td><code>v1</code></td><td>Pod, Service, ConfigMap, Secret, Namespace, PersistentVolume, PersistentVolumeClaim, ServiceAccount, ResourceQuota, LimitRange</td></tr><tr><td><code>apps/v1</code></td><td>Deployment, ReplicaSet, StatefulSet, DaemonSet</td></tr><tr><td><code>batch/v1</code></td><td>Job, CronJob</td></tr><tr><td><code>networking.k8s.io/v1</code></td><td>Ingress, IngressClass, NetworkPolicy</td></tr><tr><td><code>gateway.networking.k8s.io/v1</code></td><td>Gateway, HTTPRoute</td></tr><tr><td><code>storage.k8s.io/v1</code></td><td>StorageClass</td></tr><tr><td><code>rbac.authorization.k8s.io/v1</code></td><td>Role, ClusterRole, RoleBinding, ClusterRoleBinding</td></tr><tr><td><code>autoscaling/v2</code></td><td>HorizontalPodAutoscaler</td></tr><tr><td><code>scheduling.k8s.io/v1</code></td><td>PriorityClass</td></tr><tr><td><code>apiextensions.k8s.io/v1</code></td><td>CustomResourceDefinition</td></tr></tbody></table></div>
+            <p class="note">Forgot one in the exam? <code>kubectl api-resources</code> lists them all, and <code>kubectl explain deployment.spec</code> shows the fields.</p>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <script>
+    {
+    const D={"K": [{"group": "Run apps", "kind": "Pod", "short": "po", "api": "v1", "ns": true, "what": "The smallest thing Kubernetes runs: one or more containers sharing one IP.", "why": ["Quick tests and debugging", "It is the building block inside every other workload"], "remember": "containers (name, image, ports), resources, probes, volumes", "yaml": "apiVersion: v1\nkind: Pod\nmetadata:\n  name: web\n  labels:\n    app: web\nspec:\n  containers:\n  - name: nginx\n    image: nginx\n    ports:\n    - containerPort: 80", "like": "Everything under spec here = the pod template inside Deployment, DaemonSet, StatefulSet and Job.", "gen": "kubectl run web --image=nginx --dry-run=client -o yaml", "hook": "A cook at one kitchen station. Two containers in a Pod = a cook and a helper sharing the same station (same IP)."}, {"group": "Run apps", "kind": "ReplicaSet", "short": "rs", "api": "apps/v1", "ns": true, "what": "Keeps a fixed number of identical Pods running.", "why": ["A Pod dies, the ReplicaSet makes a new one", "You rarely write it yourself: a Deployment creates it for you"], "remember": "replicas, selector, template", "yaml": "apiVersion: apps/v1\nkind: ReplicaSet\nmetadata:\n  name: web\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: web          # must match the labels below\n  template:             # <- a Pod, without apiVersion/kind\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n      - name: nginx\n        image: nginx", "like": "Same as a Deployment, just without rolling updates.", "gen": "No generator: make a Deployment and change kind to ReplicaSet", "hook": "The headcount rule on the wall: 'always 3 cooks on shift'. Someone leaves, a new one is called in."}, {"group": "Run apps", "kind": "Deployment", "short": "deploy", "api": "apps/v1", "ns": true, "what": "Runs N copies of a stateless app and updates them safely.", "why": ["The default way to run web apps and APIs", "Rolling updates with zero downtime", "Rollback with kubectl rollout undo"], "remember": "replicas, selector, template, strategy", "yaml": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n      - name: nginx\n        image: nginx", "like": "Deployment -> creates a ReplicaSet -> creates Pods.", "gen": "kubectl create deployment web --image=nginx --replicas=3 --dry-run=client -o yaml", "hook": "The shift manager. Keeps the headcount AND swaps old cooks for newly trained ones one at a time (rolling update)."}, {"group": "Run apps", "kind": "DaemonSet", "short": "ds", "api": "apps/v1", "ns": true, "what": "Runs exactly one Pod on every node.", "why": ["Agents every node needs: log collectors, monitoring (node-exporter), network plugins", "New node joins, it automatically gets the Pod"], "remember": "selector, template  (no replicas)", "yaml": "apiVersion: apps/v1\nkind: DaemonSet\nmetadata:\n  name: log-agent\nspec:                   # no replicas: 1 per node\n  selector:\n    matchLabels:\n      app: log-agent\n  template:\n    metadata:\n      labels:\n        app: log-agent\n    spec:\n      containers:\n      - name: agent\n        image: fluent/fluent-bit", "like": "A Deployment with the replicas line removed.", "gen": "No generator: make a Deployment, change kind to DaemonSet, delete replicas and strategy", "hook": "One fire extinguisher in every kitchen. New kitchen opens, it gets one automatically. One per node."}, {"group": "Run apps", "kind": "StatefulSet", "short": "sts", "api": "apps/v1", "ns": true, "what": "Like a Deployment, but each Pod keeps a fixed name and its own disk.", "why": ["Databases and clustered apps (MySQL, Kafka, Redis)", "Pods are named db-0, db-1, db-2 and keep them after restarts", "Each Pod gets its own PersistentVolumeClaim"], "remember": "serviceName, replicas, selector, template, volumeClaimTemplates", "yaml": "apiVersion: apps/v1\nkind: StatefulSet\nmetadata:\n  name: db\nspec:\n  serviceName: db       # a headless Service (clusterIP: None)\n  replicas: 3\n  selector:\n    matchLabels:\n      app: db\n  template:\n    metadata:\n      labels:\n        app: db\n    spec:\n      containers:\n      - name: mysql\n        image: mysql\n        volumeMounts:\n        - name: data\n          mountPath: /var/lib/mysql\n  volumeClaimTemplates: # one disk per Pod\n  - metadata:\n      name: data\n    spec:\n      accessModes: [\"ReadWriteOnce\"]\n      resources:\n        requests:\n          storage: 1Gi", "like": "A Deployment + serviceName + volumeClaimTemplates.", "gen": "No generator: make a Deployment, change kind, add serviceName", "hook": "Chefs with name badges chef-0, chef-1, chef-2, each with their own locker (disk) that keeps their stuff."}, {"group": "Run apps", "kind": "Job", "short": "", "api": "batch/v1", "ns": true, "what": "Runs a Pod until the task finishes, then stops.", "why": ["One-off tasks: DB migrations, data imports, scripts", "Retries automatically if the task fails"], "remember": "template, completions, backoffLimit, restartPolicy: Never/OnFailure", "yaml": "apiVersion: batch/v1\nkind: Job\nmetadata:\n  name: migrate\nspec:\n  backoffLimit: 4       # retries before giving up\n  template:\n    spec:\n      restartPolicy: Never\n      containers:\n      - name: migrate\n        image: busybox\n        command: [\"echo\", \"done\"]", "like": "Has a pod template like a Deployment, but no replicas or selector.", "gen": "kubectl create job migrate --image=busybox --dry-run=client -o yaml -- echo done", "hook": "A caterer hired for one event. Does the work, then leaves."}, {"group": "Run apps", "kind": "CronJob", "short": "cj", "api": "batch/v1", "ns": true, "what": "Creates a Job on a schedule (like Linux cron).", "why": ["Backups, cleanups, nightly reports"], "remember": "schedule, jobTemplate", "yaml": "apiVersion: batch/v1\nkind: CronJob\nmetadata:\n  name: backup\nspec:\n  schedule: \"0 2 * * *\" # every day at 2 AM\n  jobTemplate:          # <- a Job\n    spec:\n      template:         # <- a Pod\n        spec:\n          restartPolicy: OnFailure\n          containers:\n          - name: backup\n            image: busybox\n            command: [\"echo\", \"backup\"]", "like": "CronJob wraps a Job, which wraps a Pod.", "gen": "kubectl create cronjob backup --image=busybox --schedule=\"0 2 * * *\" --dry-run=client -o yaml -- echo backup", "hook": "The cleaning crew that comes every night at 2 AM. Each visit is a Job."}, {"group": "Expose apps", "kind": "Service", "short": "svc", "api": "v1", "ns": true, "what": "A fixed IP and DNS name that load-balances traffic to a set of Pods.", "why": ["Pod IPs change all the time; a Service name does not", "ClusterIP = inside the cluster only (default)", "NodePort = open a port (30000-32767) on every node", "LoadBalancer = get an external IP from the cloud or MetalLB"], "remember": "type, selector, ports (port, targetPort, nodePort)", "yaml": "apiVersion: v1\nkind: Service\nmetadata:\n  name: web\nspec:\n  type: ClusterIP       # or NodePort / LoadBalancer\n  selector:\n    app: web            # sends traffic to Pods with this label\n  ports:\n  - port: 80            # port of the Service\n    targetPort: 80      # port of the container", "like": "Its selector is a plain list of labels (no matchLabels, unlike Deployment).", "gen": "kubectl expose deployment web --port=80 --target-port=80 --dry-run=client -o yaml", "hook": "The restaurant's phone number. Staff come and go, the number never changes."}, {"group": "Expose apps", "kind": "Ingress", "short": "ing", "api": "networking.k8s.io/v1", "ns": true, "what": "Routes outside HTTP/HTTPS traffic to Services by hostname and path.", "why": ["One entry point for many apps: app.com/api -> api, app.com/ -> web", "TLS (HTTPS) in one place", "Needs an ingress controller running (Traefik, nginx)"], "remember": "ingressClassName, rules (host, paths), tls", "yaml": "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: web\nspec:\n  ingressClassName: nginx\n  rules:\n  - host: app.example.com\n    http:\n      paths:\n      - path: /\n        pathType: Prefix\n        backend:\n          service:\n            name: web\n            port:\n              number: 80", "like": "Points to a Service, never directly to Pods.", "gen": "kubectl create ingress web --class=nginx --rule=\"app.example.com/*=web:80\" --dry-run=client -o yaml", "hook": "The host at the front door: 'Pizza? Left. Bar? Right.' Routes guests by what they ask for (host and path)."}, {"group": "Expose apps", "kind": "IngressClass", "short": "", "api": "networking.k8s.io/v1", "ns": false, "what": "Says which ingress controller handles an Ingress.", "why": ["Useful when a cluster has more than one controller", "Mark one as the default"], "remember": "controller", "yaml": "apiVersion: networking.k8s.io/v1\nkind: IngressClass\nmetadata:\n  name: nginx\nspec:\n  controller: k8s.io/ingress-nginx", "like": "Same idea as StorageClass: picks which implementation to use.", "gen": "No generator: copy from the docs", "hook": "Which staffing agency supplies the front-door host (nginx, Traefik)."}, {"group": "Expose apps", "kind": "Gateway", "short": "gtw", "api": "gateway.networking.k8s.io/v1", "ns": true, "what": "The newer replacement for Ingress: defines the entry point (ports, protocols).", "why": ["Part of the Gateway API, now in the CKA syllabus", "Platform team owns the Gateway, app teams own the routes"], "remember": "gatewayClassName, listeners", "yaml": "apiVersion: gateway.networking.k8s.io/v1\nkind: Gateway\nmetadata:\n  name: main-gw\nspec:\n  gatewayClassName: nginx\n  listeners:\n  - name: http\n    protocol: HTTP\n    port: 80", "like": "Gateway = the door. HTTPRoute = where each request goes.", "gen": "No generator: copy from gateway-api.sigs.k8s.io", "hook": "The building's main entrance: which doors are open (ports, protocols)."}, {"group": "Expose apps", "kind": "HTTPRoute", "short": "", "api": "gateway.networking.k8s.io/v1", "ns": true, "what": "Routing rules that attach to a Gateway and send traffic to Services.", "why": ["Path, header or hostname based routing", "Traffic splitting (e.g. 90% v1, 10% v2)"], "remember": "parentRefs, hostnames, rules (matches, backendRefs)", "yaml": "apiVersion: gateway.networking.k8s.io/v1\nkind: HTTPRoute\nmetadata:\n  name: web\nspec:\n  parentRefs:\n  - name: main-gw       # which Gateway to attach to\n  hostnames: [\"app.example.com\"]\n  rules:\n  - matches:\n    - path:\n        type: PathPrefix\n        value: /\n    backendRefs:\n    - name: web         # Service name\n      port: 80", "like": "Does the same job as Ingress rules.", "gen": "No generator: copy from gateway-api.sigs.k8s.io", "hook": "The signboards inside the entrance telling each guest where to go."}, {"group": "Expose apps", "kind": "NetworkPolicy", "short": "netpol", "api": "networking.k8s.io/v1", "ns": true, "what": "A firewall for Pods: which Pods can talk to which.", "why": ["Example: only the api Pods may reach the db Pods", "Once a Pod is selected, all traffic not listed is blocked", "Needs a CNI that enforces it (Calico, Cilium)"], "remember": "podSelector, policyTypes, ingress.from, egress.to", "yaml": "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: db-allow-api\nspec:\n  podSelector:          # protect these Pods\n    matchLabels:\n      app: db\n  policyTypes: [\"Ingress\"]\n  ingress:\n  - from:               # allow only these Pods in\n    - podSelector:\n        matchLabels:\n          app: api\n    ports:\n    - port: 3306", "like": "Deny all incoming traffic: podSelector: {} with an empty ingress list.", "gen": "No generator: copy from the docs", "hook": "'Staff only' doors. Only waiters may enter the kitchen."}, {"group": "Configure apps", "kind": "ConfigMap", "short": "cm", "api": "v1", "ns": true, "what": "Stores normal settings (key = value) outside the container image.", "why": ["Change config without rebuilding the image", "Give it to a Pod as environment variables or as files"], "remember": "data  (no spec)", "yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: app-config\ndata:                   # 'data' instead of 'spec'\n  LOG_LEVEL: info\n  MODE: production", "like": "Same layout as a Secret.", "gen": "kubectl create configmap app-config --from-literal=LOG_LEVEL=info --dry-run=client -o yaml", "hook": "The recipe card pinned on the wall. Anyone can read it."}, {"group": "Configure apps", "kind": "Secret", "short": "", "api": "v1", "ns": true, "what": "Like a ConfigMap, but for passwords, tokens and certificates.", "why": ["Keeps sensitive values out of images and Pod YAML", "Values are base64-encoded (not encrypted)"], "remember": "type, data (base64) or stringData (plain text)", "yaml": "apiVersion: v1\nkind: Secret\nmetadata:\n  name: db-pass\ntype: Opaque\nstringData:             # plain text; Kubernetes encodes it\n  password: s3cr3t", "like": "ConfigMap + a type field.", "gen": "kubectl create secret generic db-pass --from-literal=password=s3cr3t --dry-run=client -o yaml", "hook": "The safe's combination. Same kind of note, but kept locked away."}, {"group": "Store data", "kind": "PersistentVolume", "short": "pv", "api": "v1", "ns": false, "what": "A real piece of storage (disk, NFS share) made available to the cluster.", "why": ["Data survives when Pods die", "Created by an admin, or automatically by a StorageClass"], "remember": "capacity, accessModes, persistentVolumeReclaimPolicy, storageClassName, hostPath/nfs", "yaml": "apiVersion: v1\nkind: PersistentVolume\nmetadata:\n  name: pv-1            # no namespace: cluster-wide\nspec:\n  capacity:\n    storage: 1Gi\n  accessModes: [\"ReadWriteOnce\"]\n  persistentVolumeReclaimPolicy: Retain\n  storageClassName: manual\n  hostPath:\n    path: /data", "like": "PV = the storage on offer. PVC = the request for it.", "gen": "No generator: copy from the docs", "hook": "A storage room that exists in the building."}, {"group": "Store data", "kind": "PersistentVolumeClaim", "short": "pvc", "api": "v1", "ns": true, "what": "A Pod's request for storage: \"I need 1Gi\". It binds to a matching PV.", "why": ["Pods use the PVC, never the PV directly", "Matched by size, accessModes and storageClassName"], "remember": "accessModes, resources.requests.storage, storageClassName", "yaml": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: data\nspec:\n  accessModes: [\"ReadWriteOnce\"]\n  storageClassName: manual\n  resources:\n    requests:\n      storage: 1Gi\n# Use in a Pod:\n#   volumes:\n#   - name: data\n#     persistentVolumeClaim:\n#       claimName: data", "like": "Same fields as the PV, but it asks for storage instead of offering it.", "gen": "No generator: copy from the docs", "hook": "A request slip: 'I need a 1Gi shelf'. It gets matched to a storage room."}, {"group": "Store data", "kind": "StorageClass", "short": "sc", "api": "storage.k8s.io/v1", "ns": false, "what": "A type of storage that creates PVs automatically when a PVC asks.", "why": ["No need to create PVs by hand (dynamic provisioning)", "Different classes: fast SSD, cheap HDD, NFS"], "remember": "provisioner, reclaimPolicy, volumeBindingMode  (no spec)", "yaml": "apiVersion: storage.k8s.io/v1\nkind: StorageClass\nmetadata:\n  name: fast\nprovisioner: rancher.io/local-path  # no 'spec'\nreclaimPolicy: Delete\nvolumeBindingMode: WaitForFirstConsumer", "like": "Same idea as IngressClass: picks the implementation.", "gen": "No generator: copy from the docs", "hook": "A storage company that builds a new room the moment a request slip arrives."}, {"group": "Control access", "kind": "ServiceAccount", "short": "sa", "api": "v1", "ns": true, "what": "An identity (user account) for Pods, so apps can talk to the Kubernetes API.", "why": ["Give an app only the permissions it needs", "Every namespace has a 'default' one"], "remember": "(almost nothing - just a name). Pods use it via spec.serviceAccountName", "yaml": "apiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: app-sa", "like": "Bind it to a Role with a RoleBinding to give it permissions.", "gen": "kubectl create serviceaccount app-sa --dry-run=client -o yaml", "hook": "An employee ID badge, but for a program instead of a person."}, {"group": "Control access", "kind": "Role", "short": "", "api": "rbac.authorization.k8s.io/v1", "ns": true, "what": "A list of allowed actions inside one namespace.", "why": ["Example: 'can get and list pods in namespace dev'"], "remember": "rules: apiGroups, resources, verbs  (no spec)", "yaml": "apiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata:\n  name: pod-reader\n  namespace: dev\nrules:                  # 'rules' instead of 'spec'\n- apiGroups: [\"\"]       # \"\" means the core group (v1)\n  resources: [\"pods\"]\n  verbs: [\"get\", \"list\", \"watch\"]", "like": "ClusterRole is identical, just without the namespace.", "gen": "kubectl create role pod-reader --verb=get,list,watch --resource=pods -n dev --dry-run=client -o yaml", "hook": "A job description for ONE branch: 'can view orders here'."}, {"group": "Control access", "kind": "ClusterRole", "short": "", "api": "rbac.authorization.k8s.io/v1", "ns": false, "what": "Same as a Role, but for the whole cluster.", "why": ["For cluster-wide things like nodes and PersistentVolumes", "Reuse one set of rules in many namespaces"], "remember": "rules: apiGroups, resources, verbs", "yaml": "apiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRole\nmetadata:\n  name: node-reader     # no namespace\nrules:\n- apiGroups: [\"\"]\n  resources: [\"nodes\"]\n  verbs: [\"get\", \"list\"]", "like": "Copy of Role without the namespace line.", "gen": "kubectl create clusterrole node-reader --verb=get,list --resource=nodes --dry-run=client -o yaml", "hook": "The same job description, valid at EVERY branch."}, {"group": "Control access", "kind": "RoleBinding", "short": "", "api": "rbac.authorization.k8s.io/v1", "ns": true, "what": "Gives a Role to a user, group or ServiceAccount in one namespace.", "why": ["Role = what is allowed. RoleBinding = who gets it."], "remember": "subjects, roleRef  (no spec)", "yaml": "apiVersion: rbac.authorization.k8s.io/v1\nkind: RoleBinding\nmetadata:\n  name: read-pods\n  namespace: dev\nsubjects:               # WHO\n- kind: ServiceAccount\n  name: app-sa\n  namespace: dev\nroleRef:                # gets WHICH role\n  kind: Role\n  name: pod-reader\n  apiGroup: rbac.authorization.k8s.io", "like": "ClusterRoleBinding is identical, just without the namespace.", "gen": "kubectl create rolebinding read-pods --role=pod-reader --serviceaccount=dev:app-sa -n dev --dry-run=client -o yaml", "hook": "Handing a person the job description at one branch. Role = what, Binding = who."}, {"group": "Control access", "kind": "ClusterRoleBinding", "short": "", "api": "rbac.authorization.k8s.io/v1", "ns": false, "what": "Gives a ClusterRole to someone across the whole cluster.", "why": ["Cluster-wide permissions (e.g. read all nodes)"], "remember": "subjects, roleRef", "yaml": "apiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRoleBinding\nmetadata:\n  name: read-nodes      # no namespace\nsubjects:\n- kind: User\n  name: jane\n  apiGroup: rbac.authorization.k8s.io\nroleRef:\n  kind: ClusterRole\n  name: node-reader\n  apiGroup: rbac.authorization.k8s.io", "like": "Copy of RoleBinding without the namespace line.", "gen": "kubectl create clusterrolebinding read-nodes --clusterrole=node-reader --user=jane --dry-run=client -o yaml", "hook": "Handing it to them at every branch."}, {"group": "Manage the cluster", "kind": "Namespace", "short": "ns", "api": "v1", "ns": false, "what": "A folder that groups resources inside one cluster.", "why": ["Separate teams or environments (dev, staging, prod)", "Quotas, RBAC and NetworkPolicies apply per namespace"], "remember": "just a name", "yaml": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: dev", "like": "The simplest manifest there is.", "gen": "kubectl create namespace dev --dry-run=client -o yaml", "hook": "A separate branch of the restaurant. Same chain, own staff and budget."}, {"group": "Manage the cluster", "kind": "ResourceQuota", "short": "quota", "api": "v1", "ns": true, "what": "Caps the total CPU, memory and number of objects a namespace can use.", "why": ["Stop one team from using the whole cluster"], "remember": "hard", "yaml": "apiVersion: v1\nkind: ResourceQuota\nmetadata:\n  name: dev-quota\n  namespace: dev\nspec:\n  hard:\n    pods: \"10\"\n    requests.cpu: \"2\"\n    requests.memory: 4Gi", "like": "Quota = total for the namespace. LimitRange = per container.", "gen": "kubectl create quota dev-quota --hard=pods=10,requests.cpu=2 -n dev --dry-run=client -o yaml", "hook": "Each branch's total monthly budget."}, {"group": "Manage the cluster", "kind": "LimitRange", "short": "limits", "api": "v1", "ns": true, "what": "Default and maximum CPU/memory for each container in a namespace.", "why": ["Containers without requests/limits get sensible defaults", "Stop a single container asking for too much"], "remember": "limits: type, default, defaultRequest, max, min", "yaml": "apiVersion: v1\nkind: LimitRange\nmetadata:\n  name: defaults\n  namespace: dev\nspec:\n  limits:\n  - type: Container\n    default:            # default limit\n      cpu: 500m\n      memory: 256Mi\n    defaultRequest:     # default request\n      cpu: 100m\n      memory: 128Mi", "like": "Uses the same cpu/memory format as a container's resources block.", "gen": "No generator: copy from the docs", "hook": "Per-employee spending rules: default allowance and a max per person."}, {"group": "Manage the cluster", "kind": "HorizontalPodAutoscaler", "short": "hpa", "api": "autoscaling/v2", "ns": true, "what": "Adds or removes Pods automatically based on CPU or memory use.", "why": ["Handle traffic spikes without manual scaling", "Needs metrics-server and resource requests on the containers"], "remember": "scaleTargetRef, minReplicas, maxReplicas, metrics", "yaml": "apiVersion: autoscaling/v2\nkind: HorizontalPodAutoscaler\nmetadata:\n  name: web\nspec:\n  scaleTargetRef:       # what to scale\n    apiVersion: apps/v1\n    kind: Deployment\n    name: web\n  minReplicas: 2\n  maxReplicas: 10\n  metrics:\n  - type: Resource\n    resource:\n      name: cpu\n      target:\n        type: Utilization\n        averageUtilization: 70   # keep CPU around 70%", "like": "Points at a Deployment by apiVersion + kind + name.", "gen": "kubectl autoscale deployment web --min=2 --max=10 --cpu-percent=70 --dry-run=client -o yaml", "hook": "The manager who calls in extra cooks at rush hour and sends them home when it's quiet."}, {"group": "Manage the cluster", "kind": "PriorityClass", "short": "pc", "api": "scheduling.k8s.io/v1", "ns": false, "what": "Gives Pods an importance level. When the cluster is full, important Pods go first.", "why": ["Critical apps can push out (preempt) less important Pods"], "remember": "value, globalDefault  (no spec)", "yaml": "apiVersion: scheduling.k8s.io/v1\nkind: PriorityClass\nmetadata:\n  name: high\nvalue: 1000000          # bigger = more important\nglobalDefault: false\n# Use in a Pod:  spec.priorityClassName: high", "like": "Fields sit at the top level, like StorageClass.", "gen": "kubectl create priorityclass high --value=1000000 --dry-run=client -o yaml", "hook": "VIP orders get cooked first. Normal orders wait (or get bumped) when the kitchen is full."}, {"group": "Manage the cluster", "kind": "CustomResourceDefinition", "short": "crd", "api": "apiextensions.k8s.io/v1", "ns": false, "what": "Adds your own new kind to Kubernetes.", "why": ["How tools like cert-manager, ArgoCD and Prometheus add kinds (Certificate, Application...)", "Operator = a CRD + a program that acts on it"], "remember": "group, names, scope, versions (with a schema)", "yaml": "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata:\n  name: backups.example.com    # <plural>.<group>\nspec:\n  group: example.com\n  scope: Namespaced\n  names:\n    kind: Backup\n    plural: backups\n  versions:\n  - name: v1\n    served: true\n    storage: true\n    schema:\n      openAPIV3Schema:\n        type: object\n        x-kubernetes-preserve-unknown-fields: true", "like": "After this, you can write kind: Backup with apiVersion: example.com/v1.", "gen": "No generator: copy from the docs", "hook": "Creating a brand-new job title the chain never had before."}], "G": [["Run apps", "Workloads - things that run your containers"], ["Expose apps", "Networking - how traffic reaches your Pods"], ["Configure apps", "Settings and passwords for your containers"], ["Store data", "Disks that outlive a Pod"], ["Control access", "Who is allowed to do what (RBAC)"], ["Manage the cluster", "Namespaces, limits, scaling, priority, custom kinds"]], "S": "apiVersion: apps/v1     # which API group the kind lives in\nkind: Deployment        # what you are creating\nmetadata:               # name, namespace, labels  (same for every kind)\n  name: web\nspec:                   # the settings - this is the only part that changes\n  ..."};
+    const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const hl=y=>esc(y).split('\n').map(l=>{const i=l.indexOf('#');return i<0?l:l.slice(0,i)+'<span class="c">'+l.slice(i)+'</span>'}).join('\n');
+    const slug=k=>k.toLowerCase();
+    const bySlug=Object.fromEntries(D.K.map(k=>[slug(k.kind),k]));
+    const order=D.G.flatMap(([g])=>D.K.filter(k=>k.group===g));
+    document.getElementById('skel').innerHTML=hl(D.S);
+
+    /* ---------- map ---------- */
+    const renderMap=()=>{document.getElementById('map').innerHTML=D.G.map(([g,d])=>`<div class="grp"><h3>${esc(g)}</h3><p>${esc(d)}</p>${
+      D.K.filter(k=>k.group===g).map(k=>`<button type="button" class="kbtn" data-k="${slug(k.kind)}"><strong>${esc(k.kind)}</strong><span>${esc(k.what)}</span></button>`).join('')}</div>`).join('')};
+
+    /* ---------- single kind ---------- */
+    let yamlHidden=false;
+    const renderKind=s=>{
+      const k=bySlug[s];const i=order.indexOf(k);const prev=order[(i-1+order.length)%order.length],next=order[(i+1)%order.length];
+      const v=document.getElementById('v-kind');
+      v.innerHTML=`<div class="topline"><button type="button" data-go="home">&larr; All kinds</button><span class="crumb">${esc(k.group)} &middot; ${i+1} of ${order.length}</span>
+       <span class="pn"><button type="button" data-k="${slug(prev.kind)}" aria-label="Previous: ${esc(prev.kind)}">&larr; ${esc(prev.kind)}</button><button type="button" class="primary" data-k="${slug(next.kind)}" aria-label="Next: ${esc(next.kind)}">${esc(next.kind)} &rarr;</button></span></div>
+      <article class="card">
+       <div class="title"><h2>${esc(k.kind)}</h2>${k.short?`<span class="tag">short: ${esc(k.short)}</span>`:''}<span class="tag">${k.ns?'Namespaced':'Cluster-wide'}</span></div>
+       <p class="what">${esc(k.what)}</p>
+       <div class="hook"><b>Remember it as</b>${esc(k.hook)}</div>
+       <div class="cols">
+        <div>
+         <div class="blk meta">apiVersion: <code>${esc(k.api)}</code> &nbsp; kind: <code>${esc(k.kind)}</code></div>
+         <div class="blk"><h4>Why use it</h4><ul>${k.why.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></div>
+         <div class="blk"><h4>Fields to remember</h4>${esc(k.remember)}</div>
+         <div class="blk like"><b>Looks like:</b> ${esc(k.like)}</div>
+         <div class="blk"><div class="codehead"><h4>Generate it fast</h4>${k.gen.startsWith('kubectl')?'<button type="button" data-copy="gen">Copy</button>':''}</div><pre class="wrapl">${esc(k.gen)}</pre></div>
+        </div>
+        <div>
+         <div class="codehead"><h4>YAML</h4><div><button type="button" data-act="toggle">${yamlHidden?'Show YAML':'Test me: hide YAML'}</button><button type="button" data-copy="yaml">Copy</button></div></div>
+         ${yamlHidden?`<div class="hidden-yaml"><p>Write the ${esc(k.kind)} YAML in your head or on paper:<br>apiVersion, kind, metadata, then the spec fields.</p><button type="button" class="primary" data-act="toggle">Reveal and check</button></div>`:`<pre>${hl(k.yaml)}</pre>`}
+        </div>
+       </div>
+       <p class="keys">Tip: use the &larr; and &rarr; keys to flip between kinds, Esc to go back.</p>
+      </article>`;
+    };
+
+
+    /* ---------- routing ---------- */
+    const show=v=>{document.querySelectorAll('.view').forEach(s=>s.hidden=s.id!=='v-'+v);
+      document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===v||(v==='kind'&&b.dataset.tab==='home'))))};
+    const route=()=>{const h=location.hash.slice(1);
+      if(h.startsWith('k-')&&bySlug[h.slice(2)]){renderKind(h.slice(2));show('kind')}
+      else if(h==='basics')show('basics');
+      else{renderMap();show('home')}
+      window.scrollTo(0,0)};
+    const go=h=>{if(location.hash==='#'+h)route();else location.hash=h};
+    window.addEventListener('hashchange',route);
+
+    document.addEventListener('click',e=>{
+      const b=e.target.closest('button');if(!b)return;
+      if(b.dataset.tab)return go(b.dataset.tab==='home'?'home':b.dataset.tab);
+      if(b.dataset.k){yamlHidden=false;return go('k-'+b.dataset.k)}
+      if(b.dataset.go)return go(b.dataset.go);
+      const a=b.dataset.act;
+      if(a==='toggle'){yamlHidden=!yamlHidden;renderKind(location.hash.slice(3));return}
+      if(b.dataset.copy){const k=bySlug[location.hash.slice(3)];const t=b.dataset.copy==='yaml'?k.yaml:k.gen;
+        navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)}).catch(()=>{b.textContent='Copy failed'})}
+    });
+    document.addEventListener('keydown',e=>{
+      if(document.getElementById('v-kind').hidden||e.target.closest('input,textarea'))return;
+      const k=bySlug[location.hash.slice(3)];if(!k)return;const i=order.indexOf(k);
+      if(e.key==='ArrowRight'){yamlHidden=false;go('k-'+slug(order[(i+1)%order.length].kind))}
+      if(e.key==='ArrowLeft'){yamlHidden=false;go('k-'+slug(order[(i-1+order.length)%order.length].kind))}
+      if(e.key==='Escape')go('home');
+    });
+    route();
+    }
+    </script>
+    </body></html>
+kind: ConfigMap
+metadata:
+  name: k8s-guide-site
+  namespace: k8s-guide

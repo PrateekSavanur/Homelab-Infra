@@ -1,0 +1,28 @@
+---
+# Creates the Secret consumed by Grafana (deployed by ArgoCD, k8s/apps/kube-prometheus-stack.yml).
+# The password comes from group_vars/k3s_cluster.yml (gitignored).
+# Grafana reads it only on first start: changing it here later does not change the login.
+- name: Check that the Grafana password is set
+  ansible.builtin.assert:
+    that:
+      - grafana_admin_password is defined
+      - grafana_admin_password | length > 0
+    fail_msg: "Set grafana_admin_password in ansible/inventory/group_vars/k3s_cluster.yml"
+
+- name: Create monitoring namespace
+  ansible.builtin.shell: |
+    kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f -
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  changed_when: false
+
+- name: Create Grafana admin Secret
+  ansible.builtin.shell: |
+    kubectl -n monitoring create secret generic grafana-admin \
+      --from-literal=admin-user=admin \
+      --from-literal=admin-password={{ grafana_admin_password | quote }} \
+      --dry-run=client -o yaml | kubectl apply -f -
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  changed_when: false
+  no_log: true

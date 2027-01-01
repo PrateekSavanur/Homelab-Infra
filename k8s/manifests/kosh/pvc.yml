@@ -1,0 +1,14 @@
+# SQLite DB (/data/kosh.db). SSD-backed (k3s local-path), pinned to the media node by the
+# Deployment's nodeSelector so the backup CronJob can reach both this volume and the HDD.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kosh-data
+  namespace: kosh
+spec:
+  storageClassName: local-path
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi

@@ -1,0 +1,108 @@
+# Prometheus + Grafana + node/cluster metrics (upstream Helm chart)
+# The grafana-admin Secret (admin-user / admin-password) is created by Ansible (roles/monitoring)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kube-prometheus-stack
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: homelab
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: kube-prometheus-stack
+    targetRevision: 97.3.1
+    helm:
+      releaseName: kps
+      valuesObject:
+        # k3s runs these inside its own process, so the default checks would always fire
+        kubeControllerManager:
+          enabled: false
+        kubeScheduler:
+          enabled: false
+        kubeProxy:
+          enabled: false
+        kubeEtcd:
+          enabled: false
+
+        # Homelert sends the alerts for now
+        alertmanager:
+          enabled: false
+
+        prometheusOperator:
+          # Both must be off together: the operator otherwise waits for a cert the webhook job creates
+          admissionWebhooks:
+            enabled: false
+          tls:
+            enabled: false
+
+        prometheus:
+          prometheusSpec:
+            # Whichever limit is reached first; size stays below the 15Gi volume
+            retention: 15d
+            retentionSize: 12GB
+            # Also pick up ServiceMonitors/PodMonitors/rules from other apps
+            serviceMonitorSelectorNilUsesHelmValues: false
+            podMonitorSelectorNilUsesHelmValues: false
+            ruleSelectorNilUsesHelmValues: false
+            resources:
+              requests:
+                cpu: 100m
+                memory: 512Mi
+              limits:
+                memory: 2Gi
+            storageSpec:
+              volumeClaimTemplate:
+                spec:
+                  storageClassName: local-path
+                  accessModes: ["ReadWriteOnce"]
+                  resources:
+                    requests:
+                      storage: 15Gi
+
+        grafana:
+          admin:
+            existingSecret: grafana-admin
+          defaultDashboardsTimezone: browser
+          # SQLite on a ReadWriteOnce volume: stop the old pod before starting the new one
+          deploymentStrategy:
+            type: Recreate
+          persistence:
+            enabled: true
+            storageClassName: local-path
+            size: 2Gi
+          resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
+            limits:
+              memory: 512Mi
+          ingress:
+            enabled: true
+            ingressClassName: traefik
+            annotations:
+              traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+            hosts:
+              - grafana.home.prateeksavanur.dev
+          grafana.ini:
+            server:
+              root_url: https://grafana.home.prateeksavanur.dev
+          additionalDataSources:
+            - name: Loki
+              uid: loki
+              type: loki
+              access: proxy
+              url: http://loki.monitoring.svc.cluster.local:3100
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true   # the CRDs are too large for client-side apply

@@ -20,6 +20,7 @@ k3s cluster services (MetalLB range 192.168.68.200–220)
 ├── Homelert     — alerting → Telegram (https://homelert.home.prateeksavanur.dev, ArgoCD-managed)
 ├── DeployGuard  — deployment tracking (https://deployguard.home.prateeksavanur.dev, ArgoCD-managed)
 ├── Vaultwarden  — password manager   (https://vault.home.prateeksavanur.dev, ArgoCD-managed, LAN/Tailscale only)
+├── Kosh         — personal finance   (https://kosh.home.prateeksavanur.dev, kubectl-applied, LAN/Tailscale only)
 ├── tg-jellyfin-sync — imports media posted to a Telegram channel into Jellyfin (ArgoCD-managed, no UI)
 └── ChartDeck    — market charts: crypto, India, US (https://chartdeck.home.prateeksavanur.dev, ArgoCD-managed)
 
@@ -133,6 +134,7 @@ kubectl -n homelab get pods,svc,ingress
 | Homelert        | https://homelert.home.prateeksavanur.dev         | Alert dashboard — deployed by ArgoCD from the homelert repo |
 | DeployGuard     | https://deployguard.home.prateeksavanur.dev      | Deployment history & health — password: `deployguard_admin_password` |
 | Vaultwarden     | https://vault.home.prateeksavanur.dev            | Passwords & API keys — Bitwarden apps, LAN/Tailscale only |
+| Kosh            | https://kosh.home.prateeksavanur.dev             | Finance tracker — sign in with `KOSH_TOKEN`, LAN/Tailscale only |
 | ChartDeck       | https://chartdeck.home.prateeksavanur.dev        | Charts (crypto, NSE/BSE, US) — installable app on phone/desktop |
 | AdGuard Home    | http://192.168.68.50:3000              | Admin UI — set password on first login |
 | Traefik UI      | http://192.168.68.200:8080/dashboard/  | MetalLB gives Traefik .200     |
@@ -266,6 +268,30 @@ kubectl -n vaultwarden create job --from=cronjob/vaultwarden-backup manual-backu
 
 Restore: scale the Deployment to 0, extract a tarball over the PVC's `/data`
 (remove `db.sqlite3-wal`/`-shm` first), scale back to 1.
+
+---
+
+## Kosh (personal finance)
+
+Next.js + SQLite app from `CodingStuff/homelab/services/kosh/website`, manifests in `k8s/manifests/kosh`.
+Not on ArgoCD (no registry/remote): the image is built locally and imported straight into
+k3s-worker-2's containerd, so the Deployment uses `imagePullPolicy: Never` and is pinned to the media node.
+
+Update to a new build:
+
+```bash
+cd ~/CodingStuff/homelab/services/kosh/website
+TAG=$(date +%Y%m%d-%H%M); docker build -t kosh-web:$TAG .
+docker save kosh-web:$TAG | gzip -1 | ssh ubuntu@192.168.68.112 'gunzip | sudo k3s ctr -n k8s.io images import -'
+kubectl -n kosh set image deploy/kosh kosh=docker.io/library/kosh-web:$TAG
+# then update the tag in k8s/manifests/kosh/deployment.yml
+```
+
+Secrets: `kosh-secrets` (KOSH_TOKEN + read-only Binance/CoinDCX keys), created from the website's env file:
+`kubectl -n kosh create secret generic kosh-secrets --from-env-file=<file> --dry-run=client -o yaml | kubectl apply -f -`
+
+Backups: `kosh-backup` CronJob, nightly at 03:45, writes `kosh-<timestamp>.tar.gz` to
+`/mnt/media/backups/kosh` on k3s-worker-2 and keeps 30 days. Restore the same way as Vaultwarden.
 
 ---
 

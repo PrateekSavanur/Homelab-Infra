@@ -25,13 +25,51 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "homelab" {
     # Apex domain → Traefik ingress controller inside k3s
     ingress_rule {
       hostname = "prateeksavanur.dev"
-      service  = "http://traefik.traefik.svc.cluster.local:80"
+      service  = "https://traefik.traefik.svc.cluster.local:443"
+      origin_request {
+        no_tls_verify      = true
+        origin_server_name = "prateeksavanur.dev"
+        # Pin to the live values (unset) — otherwise the provider fills in its defaults
+        connect_timeout        = ""
+        keep_alive_connections = 0
+        keep_alive_timeout     = ""
+        proxy_address          = ""
+        tcp_keep_alive         = ""
+        tls_timeout            = ""
+      }
     }
 
     # www subdomain → same Traefik
     ingress_rule {
       hostname = "www.prateeksavanur.dev"
-      service  = "http://traefik.traefik.svc.cluster.local:80"
+      service  = "https://traefik.traefik.svc.cluster.local:443"
+      origin_request {
+        no_tls_verify      = true
+        origin_server_name = "prateeksavanur.dev"
+        # Pin to the live values (unset) — otherwise the provider fills in its defaults
+        connect_timeout        = ""
+        keep_alive_connections = 0
+        keep_alive_timeout     = ""
+        proxy_address          = ""
+        tcp_keep_alive         = ""
+        tls_timeout            = ""
+      }
+    }
+
+    # k8s subdomain → Kubernetes study guide (k8s-guide namespace) via Traefik
+    ingress_rule {
+      hostname = "k8s.prateeksavanur.dev"
+      service  = "https://traefik.traefik.svc.cluster.local:443"
+      origin_request {
+        no_tls_verify          = true
+        origin_server_name     = "k8s.prateeksavanur.dev"
+        connect_timeout        = ""
+        keep_alive_connections = 0
+        keep_alive_timeout     = ""
+        proxy_address          = ""
+        tcp_keep_alive         = ""
+        tls_timeout            = ""
+      }
     }
 
     # Catch-all required by cloudflared
@@ -59,6 +97,15 @@ resource "cloudflare_record" "apex" {
 resource "cloudflare_record" "www" {
   zone_id = data.cloudflare_zone.domain.id
   name    = "www"
+  content = "${cloudflare_zero_trust_tunnel_cloudflared.homelab.id}.cfargotunnel.com"
+  type    = "CNAME"
+  proxied = true
+}
+
+# CNAME: k8s.prateeksavanur.dev → tunnel (Kubernetes study guide)
+resource "cloudflare_record" "k8s" {
+  zone_id = data.cloudflare_zone.domain.id
+  name    = "k8s"
   content = "${cloudflare_zero_trust_tunnel_cloudflared.homelab.id}.cfargotunnel.com"
   type    = "CNAME"
   proxied = true

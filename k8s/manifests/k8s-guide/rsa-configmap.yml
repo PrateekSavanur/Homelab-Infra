@@ -1,0 +1,448 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: k8s-guide-rsa
+  namespace: k8s-guide
+data:
+  index.html: |
+    <!DOCTYPE html>
+    <html lang="en"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>RSA Lab</title>
+    <meta name="description" content="Do RSA by hand: build a key from two primes, encrypt, decrypt, sign, crack it, then repeat with a real 2048-bit key and openssl.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+    /* Shares its tokens with the kinds deck at /. Blue always means public, yellow always means private. */
+    :root{color-scheme:light dark;
+    --bg:light-dark(#f6f8fc,#0d1422);--ink:light-dark(#152036,#e6ecf7);--mute:light-dark(#5b6b85,#9aa9c2);
+    --blue:#326CE5;--blue-ink:light-dark(#1f4fb8,#8fb2ff);--soft:light-dark(#eaf0fd,#172644);
+    --line:light-dark(#d9e2f3,#26375a);--code:light-dark(#f4f6fb,#0a1020);--codeink:light-dark(#1d2a44,#d6e1f5);
+    --card:light-dark(#ffffff,#121c30);
+    --priv:light-dark(#fff6d6,#3a3112);--privline:light-dark(#f1cf5a,#8a7426);
+    --ok:light-dark(#127a4a,#5fd39a);--okbg:light-dark(#e3f6ec,#123526);--bad:light-dark(#b42318,#ff8a80);--badbg:light-dark(#fdecea,#3d1714)}
+    *{box-sizing:border-box;min-width:0}
+    body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+    h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.15;text-wrap:balance;margin:0}
+    h2{font-size:clamp(26px,3.4vw,34px)}h3{font-size:17px;margin-bottom:8px}
+    code,pre,output,.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+    code{overflow-wrap:anywhere;font-size:.9em}
+    a{color:var(--blue-ink)}
+    [hidden]{display:none!important}
+    .wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,16px)}
+    button{font:inherit;font-size:14px;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+    button:hover:not(:disabled){border-color:var(--blue)}button:disabled{opacity:.55;cursor:default}
+    :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+    .primary{background:var(--blue);border-color:var(--blue);color:#fff}
+    header{background:var(--blue);color:#fff}
+    header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;min-height:64px;padding-block:8px}
+    header h1{font-size:20px;margin-right:auto}
+    header a{color:#fff;font-size:14px;font-weight:600}
+    header :focus-visible{outline-color:#fff}
+    .steps{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line)}
+    .steps .wrap{scrollbar-width:none;display:flex;gap:4px;overflow-x:auto;padding-block:6px}
+    .steps button{flex:none;background:none;border-color:transparent;color:var(--mute)}
+    .steps button[aria-current=step]{background:var(--soft);color:var(--blue-ink)}
+    .keybar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:28px}
+    .key{flex:1 1 280px;border-radius:12px;padding:10px 14px;font-size:14px;border:1px solid}
+    .key b{display:block;font-size:13px}.key code{font-size:14px}
+    .pub{background:var(--soft);border-color:var(--blue)}.prv{background:var(--priv);border-color:var(--privline)}
+    main.wrap{padding-top:24px;padding-bottom:64px}
+    .lead{color:var(--mute);margin:8px 0 22px;max-width:68ch}
+    .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:32px;align-items:start}
+    @media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+    .blk{margin-bottom:24px}
+    label{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
+    input,textarea,select{width:100%;font:15px/1.5 "JetBrains Mono",ui-monospace,monospace;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px}
+    textarea{resize:vertical;min-height:92px}
+    .row{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}.row>.f{flex:1 1 150px}
+    .msg{font-size:14px;margin:6px 0 0;min-height:1.5em}.msg.bad{color:var(--bad)}.msg.good{color:var(--ok)}
+    .note{font-size:14px;color:var(--mute);margin:8px 0;max-width:68ch}
+    .scroll{overflow:auto;max-height:360px;border:1px solid var(--line);border-radius:10px}
+    table{width:100%;border-collapse:collapse;font-size:14px;background:var(--card)}
+    th,td{text-align:left;padding:7px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+    tr:last-child td{border-bottom:0}
+    th{background:var(--soft);position:sticky;top:0;font-size:13px}
+    td{font-family:"JetBrains Mono",ui-monospace,monospace;overflow-wrap:anywhere}
+    tr.pick{cursor:pointer}tr.pick:hover td,tr.pick[aria-selected=true] td{background:var(--soft)}
+    .eq{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0;font-size:15px}
+    .eq dt{font-family:"JetBrains Mono",monospace;font-weight:500}.eq dd{margin:0;font-family:"JetBrains Mono",monospace;overflow-wrap:anywhere}
+    .eq small{display:block;font:13px/1.4 Inter,sans-serif;color:var(--mute)}
+    .out{background:var(--code);color:var(--codeink);border:1px solid var(--line);border-radius:10px;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px;margin:0;min-height:46px;max-height:260px;overflow:auto;display:block}
+    #powTitle{margin-top:24px}
+    .big{font-size:19px}
+    .verdict{border-radius:12px;padding:14px 16px;font-weight:600;margin-top:4px}
+    .verdict small{display:block;font-weight:400;font-size:14px;overflow-wrap:anywhere}
+    .verdict.good{background:var(--okbg);color:var(--ok)}.verdict.bad{background:var(--badbg);color:var(--bad)}
+    .next{margin-top:28px;padding-top:20px;border-top:1px solid var(--line)}
+    .codehead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.codehead h3{margin:0}
+    @media(max-width:600px){header h1{font-size:18px}.steps button{padding:0 11px}}
+    </style></head><body>
+
+    <header><div class="wrap"><h1>RSA Lab</h1><a href="/">Kubernetes kinds</a></div></header>
+    <nav class="steps" aria-label="Steps"><div class="wrap" id="nav"></div></nav>
+
+    <main class="wrap">
+      <div class="keybar" id="keybar">
+        <div class="key pub"><b>Public key: give it to anyone</b><code id="kPub"></code></div>
+        <div class="key prv"><b>Private key: never leaves you</b><code id="kPrv"></code></div>
+      </div>
+
+      <section id="s-keys">
+        <h2>Build a key pair from two primes</h2>
+        <p class="lead">Pick two primes and everything else follows. Change any number and the working on the right updates.</p>
+        <div class="cols">
+          <div>
+            <div class="row">
+              <div class="f"><label for="p">Prime p</label><input id="p" inputmode="numeric" autocomplete="off" value="61"></div>
+              <div class="f"><label for="q">Prime q</label><input id="q" inputmode="numeric" autocomplete="off" value="53"></div>
+            </div>
+            <div class="row">
+              <button type="button" data-rand="8">Random small primes</button>
+              <button type="button" data-rand="32">Random 32-bit primes</button>
+            </div>
+            <div class="blk"><label for="e">Public exponent e</label><input id="e" inputmode="numeric" autocomplete="off" value="17">
+              <div class="row" id="eopts" style="margin:8px 0 0"></div>
+            </div>
+            <p class="msg" id="keyMsg" role="status"></p>
+          </div>
+          <div id="keyWork">
+            <div class="blk"><dl class="eq" id="keyEq"></dl></div>
+            <h3>Finding d with the extended Euclidean algorithm</h3>
+            <p class="note">Divide φ by e, then keep dividing by the remainder until it reaches 1. The t column tracks how many e's went into each remainder, so the t beside remainder 1 is d.</p>
+            <div class="scroll" tabindex="0"><table><thead><tr><th>Division</th><th>Remainder</th><th>t</th></tr></thead><tbody id="euclid"></tbody></table></div>
+            <p class="note" id="euclidEnd"></p>
+          </div>
+        </div>
+        <div class="next"><button type="button" class="primary" data-go="encrypt">Encrypt with this key</button></div>
+      </section>
+
+      <section id="s-encrypt" hidden>
+        <h2>Encrypt with the public key</h2>
+        <p class="lead">You are the sender now, so you only have <code>n</code> and <code>e</code>. Each byte of the message is a number m, and it becomes c = m<sup>e</sup> mod n.</p>
+        <div class="cols">
+          <div>
+            <div class="blk"><label for="msg">Message</label><textarea id="msg" maxlength="200">hello</textarea></div>
+            <h3>Ciphertext</h3><output class="out" id="cOut"></output>
+            <p class="note" id="repeat"></p>
+          </div>
+          <div>
+            <h3>Byte by byte</h3>
+            <div class="scroll" tabindex="0"><table><thead><tr><th>Byte</th><th>m</th><th>c = m^e mod n</th></tr></thead><tbody id="encRows"></tbody></table></div>
+            <p class="note">Select a row to see its power worked out.</p>
+            <h3 id="powTitle"></h3>
+            <p class="note">Nobody multiplies m by itself e times. Read e in binary: square at every bit, and also multiply by m when the bit is 1.</p>
+            <div class="scroll" tabindex="0"><table><thead><tr><th>Bit</th><th>Square</th><th>Multiply by m</th></tr></thead><tbody id="powRows"></tbody></table></div>
+          </div>
+        </div>
+        <div class="next"><button type="button" class="primary" id="toDec">Send ciphertext to the key owner</button></div>
+      </section>
+
+      <section id="s-decrypt" hidden>
+        <h2>Decrypt with the private key</h2>
+        <p class="lead">Same operation, different exponent: m = c<sup>d</sup> mod n. Change d by 1 and see what someone without the key gets.</p>
+        <div class="cols">
+          <div>
+            <div class="blk"><label for="cIn">Ciphertext numbers, separated by spaces</label><textarea id="cIn"></textarea></div>
+            <div class="blk"><label for="dTry">Private exponent d to try</label><input id="dTry" inputmode="numeric" autocomplete="off">
+              <div class="row" style="margin-top:8px"><button type="button" id="dWrong">Try a wrong d</button><button type="button" id="dRight">Use the real d</button></div></div>
+            <p class="msg" id="decMsg" role="status"></p>
+          </div>
+          <div>
+            <div class="blk"><h3>Decrypted message</h3><output class="out big" id="mOut"></output></div>
+            <div class="scroll" tabindex="0"><table><thead><tr><th>c</th><th>m = c^d mod n</th><th>Byte</th></tr></thead><tbody id="decRows"></tbody></table></div>
+            <p class="note">It works because e·d is 1 more than a multiple of φ, and raising to a multiple of φ changes nothing mod n. Encrypting then decrypting leaves m<sup>1</sup>.</p>
+          </div>
+        </div>
+        <div class="next"><button type="button" class="primary" data-go="sign">Use the key the other way round</button></div>
+      </section>
+
+      <section id="s-sign" hidden>
+        <h2>Sign with the private key, verify with the public one</h2>
+        <p class="lead">Only the owner of d can make the signature, but anyone can check it. Sign the message, then edit the received copy as if you had tampered with it in transit.</p>
+        <div class="cols">
+          <div>
+            <div class="blk"><label for="sMsg">Message to sign</label><textarea id="sMsg">Pay Ravi 500</textarea></div>
+            <dl class="eq" id="signEq"></dl>
+          </div>
+          <div>
+            <div class="blk"><label for="rMsg">Message received</label><textarea id="rMsg">Pay Ravi 500</textarea></div>
+            <div class="blk"><label for="rSig">Signature received</label><input id="rSig" inputmode="numeric" autocomplete="off"></div>
+            <div class="row"><button type="button" id="tamper">Tamper with the message</button><button type="button" id="resetSig">Restore the original</button></div>
+            <div id="verdict" role="status"></div>
+          </div>
+        </div>
+        <p class="note" id="sigNote"></p>
+        <div class="next"><button type="button" class="primary" data-go="crack">Now attack the key</button></div>
+      </section>
+
+      <section id="s-crack" hidden>
+        <h2>Steal the private key by factoring n</h2>
+        <p class="lead">The attacker has only the public key. If they can split n back into p and q, they can compute φ and then d exactly as you did. Your browser will try, using Pollard's rho algorithm.</p>
+        <div class="cols">
+          <div>
+            <div class="blk"><h3>Attack your key</h3>
+              <button type="button" class="primary" id="crackMine">Crack your key</button></div>
+            <div class="blk"><label for="bits">Or attack a fresh key of this size</label>
+              <div class="row"><select id="bits" class="f"><option value="32">32-bit n</option><option value="48">48-bit n</option><option value="64" selected>64-bit n</option><option value="72">72-bit n</option><option value="80">80-bit n</option><option value="88">88-bit n</option><option value="96">96-bit n (may take minutes)</option></select>
+              <button type="button" id="crackNew">Generate and crack</button></div></div>
+            <button type="button" id="crackStop" hidden>Stop</button>
+            <p class="msg" id="crackMsg" role="status"></p>
+          </div>
+          <div>
+            <h3>Results</h3>
+            <div class="scroll" tabindex="0"><table><thead><tr><th>Size of n</th><th>Found</th><th>Time</th></tr></thead><tbody id="crackRows"><tr><td colspan="3">No attacks yet.</td></tr></tbody></table></div>
+            <p class="note">With this method, every 4 extra bits of n roughly doubles the work, though luck varies between runs. Better algorithms exist: in 2020 researchers factored an 829-bit n with about 2,700 core-years of computing. Real keys use 2048 bits or more.</p>
+          </div>
+        </div>
+        <div class="next"><button type="button" class="primary" data-go="real">Do it with a real key</button></div>
+      </section>
+
+      <section id="s-real" hidden>
+        <h2>The same thing with a real 2048-bit key</h2>
+        <p class="lead">Your browser's built-in crypto generates the key and nothing is uploaded. Use it here, then download the files and decrypt them yourself with openssl.</p>
+        <p class="msg bad" id="noSubtle" hidden>This step needs the browser crypto API, which only works over HTTPS.</p>
+        <div class="cols">
+          <div>
+            <div class="blk"><button type="button" class="primary" id="gen">Generate a 2048-bit key</button> <p class="msg" id="genMsg" role="status"></p></div>
+            <div id="realUse" hidden>
+              <div class="blk"><label for="rm">Secret message</label><textarea id="rm">Meet me at the control plane</textarea>
+                <div class="row" style="margin-top:8px"><button type="button" class="primary" id="rEnc">Encrypt</button><button type="button" id="rDec" disabled>Decrypt</button></div>
+                <p class="msg" id="realMsg" role="status"></p></div>
+              <h3>Ciphertext (base64)</h3><output class="out" id="rc">Not encrypted yet.</output>
+              <p class="note">Encrypt the same message again and the result is completely different. Real RSA mixes in random padding (OAEP) first, which removes the repeated-letter leak you saw in step 2.</p>
+            </div>
+          </div>
+          <div id="realKey" hidden>
+            <h3>The same five numbers, only bigger</h3>
+            <dl class="eq" id="realEq"></dl>
+            <p class="note" id="realCheck"></p>
+          </div>
+        </div>
+        <div id="terminal" hidden style="margin-top:24px">
+          <h2 style="font-size:24px">Finish it in your terminal</h2>
+          <p class="lead">Download the key and the encrypted message into one folder and run the commands there. This is a throwaway key, so do not use it for anything else.</p>
+          <div class="row"><button type="button" id="dlKey">Download private.pem</button><button type="button" id="dlMsg" disabled>Download message.bin</button></div>
+          <div class="cols">
+            <div><div class="codehead"><h3>Decrypt the download</h3><button type="button" data-copy="cmd1">Copy</button></div>
+    <pre class="out" id="cmd1">openssl pkeyutl -decrypt -inkey private.pem \
+      -in message.bin \
+      -pkeyopt rsa_padding_mode:oaep \
+      -pkeyopt rsa_oaep_md:sha256
+
+    # see n, e, d, p and q inside the key
+    openssl pkey -in private.pem -noout -text</pre></div>
+            <div><div class="codehead"><h3>Sign and verify with your own key</h3><button type="button" data-copy="cmd2">Copy</button></div>
+    <pre class="out" id="cmd2">openssl genrsa -out my.key 2048
+    openssl rsa -in my.key -pubout -out my.pub
+    echo "Pay Ravi 500" > note.txt
+    openssl dgst -sha256 -sign my.key -out note.sig note.txt
+    openssl dgst -sha256 -verify my.pub -signature note.sig note.txt
+
+    # tamper, then verify again: it fails
+    echo "Pay Ravi 9500" > note.txt
+    openssl dgst -sha256 -verify my.pub -signature note.sig note.txt</pre></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script id="math">
+    /* Textbook RSA on BigInt. Also loaded into the cracking worker. */
+    const modpow=(b,e,n)=>{let r=1n;b%=n;while(e>0n){if(e&1n)r=r*b%n;b=b*b%n;e>>=1n}return r%n};
+    const gcd=(a,b)=>{while(b)[a,b]=[b,a%b];return a};
+    const isPrime=n=>{if(n<2n)return false;
+      const B=[2n,3n,5n,7n,11n,13n,17n,19n,23n,29n,31n,37n];
+      for(const p of B){if(n===p)return true;if(n%p===0n)return false}
+      let d=n-1n,s=0;while(!(d&1n)){d>>=1n;s++}
+      next:for(const a of B){let x=modpow(a,d,n);if(x===1n||x===n-1n)continue;
+        for(let i=1;i<s;i++){x=x*x%n;if(x===n-1n)continue next}return false}
+      return true};
+    const randBits=b=>{const u=crypto.getRandomValues(new Uint8Array(Math.ceil(b/8)));let x=0n;for(const v of u)x=x<<8n|BigInt(v);return x&((1n<<BigInt(b))-1n)};
+    /* top two bits set, so the product of two b-bit primes has exactly 2b bits */
+    const randPrime=b=>{for(;;){const x=randBits(b)|3n<<BigInt(b-2)|1n;if(isPrime(x))return x}};
+    const euclid=(phi,e)=>{let a=phi,b=e,t0=0n,t1=1n;const rows=[];
+      while(b>1n){const q=a/b,r=a%b,t=t0-q*t1;rows.push({a,b,q,r,t});[a,b,t0,t1]=[b,r,t1,t]}
+      return{rows,raw:t1,d:((t1%phi)+phi)%phi}};
+    const rho=n=>{if(n%2n===0n)return 2n;const abs=x=>x<0n?-x:x;
+      for(let c=1n;;c++){let x=2n,y=2n,g=1n;
+        while(g===1n){let p=1n;const xs=x,ys=y;
+          for(let i=0;i<128;i++){x=(x*x+c)%n;y=(y*y+c)%n;y=(y*y+c)%n;p=p*abs(x-y)%n}
+          g=gcd(p,n);
+          if(g===n){x=xs;y=ys;g=1n;while(g===1n){x=(x*x+c)%n;y=(y*y+c)%n;y=(y*y+c)%n;g=gcd(abs(x-y),n)}}}
+        if(g!==n)return g}};
+    </script>
+    <script>
+    const $=id=>document.getElementById(id);
+    const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const enc=new TextEncoder(),dec=new TextDecoder();
+    const num=s=>/^\d{1,40}$/.test(s=s.trim())?BigInt(s):null;
+    const bitlen=n=>n.toString(2).length;
+    const say=(id,t,cls='')=>{$(id).textContent=t;$(id).className='msg '+cls};
+    const byteName=b=>b>255n?'not a byte':b===32n?'space':b>32n&&b<127n?String.fromCharCode(Number(b)):'0x'+b.toString(16).padStart(2,'0');
+
+    /* ---------- steps ---------- */
+    const STEPS=[['keys','1. Make keys'],['encrypt','2. Encrypt'],['decrypt','3. Decrypt'],['sign','4. Sign'],['crack','5. Crack it'],['real','6. Real RSA']];
+    $('nav').innerHTML=STEPS.map(([id,t])=>`<button type="button" data-go="${id}">${t}</button>`).join('');
+    let K=null,cipher=[],sel=0,sig=null,shownSig=null;
+    const route=()=>{let h=location.hash.slice(1);if(!STEPS.some(s=>s[0]===h))h='keys';
+      if(!K&&h!=='real')h='keys';
+      STEPS.forEach(([id])=>$('s-'+id).hidden=id!==h);
+      document.querySelectorAll('#nav button').forEach(b=>{if(b.dataset.go===h){b.setAttribute('aria-current','step');const w=$('nav');w.scrollLeft=b.offsetLeft-w.clientWidth/2+b.offsetWidth/2}else b.removeAttribute('aria-current')});
+      $('keybar').hidden=h==='real';window.scrollTo(0,0)};
+    addEventListener('hashchange',route);
+
+    /* ---------- 1 keys ---------- */
+    const keyError=(p,q,e)=>{
+      if(p===null||q===null)return'p and q must be whole numbers of up to 40 digits.';
+      if(!isPrime(p))return`p = ${p} is not prime.`;if(!isPrime(q))return`q = ${q} is not prime.`;
+      if(p===q)return'p and q must be different, or n is just a square and trivial to factor.';
+      if(p*q<256n)return`n = ${p*q} is too small. It must be at least 256 so that every byte fits below it.`;
+      const phi=(p-1n)*(q-1n);
+      if(e===null)return'e must be a whole number.';
+      if(e<=1n||e>=phi)return`e must be between 1 and φ = ${phi}.`;
+      const g=gcd(e,phi);if(g!==1n)return`e = ${e} shares the factor ${g} with φ = ${phi}, so no d exists. Pick another e.`;
+      return null};
+    const updateKeys=()=>{
+      const p=num($('p').value),q=num($('q').value),e=num($('e').value);
+      const okPQ=p!==null&&q!==null&&p!==q&&isPrime(p)&&isPrime(q);
+      const phi=okPQ?(p-1n)*(q-1n):0n;
+      $('eopts').innerHTML=okPQ?[3n,5n,7n,17n,257n,65537n].filter(x=>x<phi&&gcd(x,phi)===1n).map(x=>`<button type="button" data-e="${x}">${x}</button>`).join(''):'';
+      const err=keyError(p,q,e);
+      $('keyWork').hidden=!!err;
+      document.querySelectorAll('#nav button').forEach(b=>b.disabled=!!err&&!['keys','real'].includes(b.dataset.go));
+      document.querySelectorAll('#s-keys .next button').forEach(b=>b.disabled=!!err);
+      if(err){K=null;say('keyMsg',err,'bad');$('kPub').textContent=$('kPrv').textContent='not valid yet';return}
+      const n=p*q,x=euclid(phi,e);K={p,q,n,e,phi,d:x.d};
+      say('keyMsg',`Valid key. n is ${bitlen(n)} bits long.`,'good');
+      $('kPub').textContent=`n = ${n}, e = ${e}`;$('kPrv').textContent=`d = ${K.d}`;
+      $('keyEq').innerHTML=[['n',`${p} × ${q} = ${n}`,'The modulus. Public.'],
+        ['φ',`${p-1n} × ${q-1n} = ${phi}`,'(p − 1)(q − 1). Secret, because it gives away d.'],
+        ['e',`${e}`,'Shares no factor with φ. Public.'],
+        ['d',`${K.d}`,`The number where e × d leaves remainder 1 when divided by φ. Check: ${e} × ${K.d} = ${e*K.d} = ${e*K.d/phi} × ${phi} + 1`]]
+        .map(r=>`<dt>${r[0]}</dt><dd>${r[1]}<small>${r[2]}</small></dd>`).join('');
+      $('euclid').innerHTML=x.rows.map(r=>`<tr><td>${r.a} = ${r.q} × ${r.b} + ${r.r}</td><td>${r.r}</td><td>${r.t}</td></tr>`).join('');
+      $('euclidEnd').textContent=x.raw<0n?`t is negative, so add φ: ${x.raw} + ${phi} = ${K.d}`:`t is already positive, so d = ${K.d}`;
+      $('dTry').value=K.d;sel=0;updateEnc();cipherToDec();updateSign();
+    };
+    ['p','q','e'].forEach(i=>$(i).addEventListener('input',updateKeys));
+
+    /* ---------- 2 encrypt ---------- */
+    const updateEnc=()=>{if(!K)return;
+      const bytes=[...enc.encode($('msg').value)].map(BigInt);
+      cipher=bytes.map(m=>modpow(m,K.e,K.n));if(sel>=bytes.length)sel=0;
+      $('cOut').textContent=cipher.join(' ')||'Type a message first.';$('toDec').disabled=!cipher.length;
+      $('encRows').innerHTML=bytes.map((m,i)=>`<tr class="pick" tabindex="0" data-i="${i}" aria-selected="${i===sel}"><td>${esc(byteName(m))}</td><td>${m}</td><td>${cipher[i]}</td></tr>`).join('');
+      const seen={};bytes.forEach(m=>seen[m]=(seen[m]||0)+1);
+      const rep=Object.keys(seen).find(k=>seen[k]>1);
+      $('repeat').textContent=rep?`"${byteName(BigInt(rep))}" appears ${seen[rep]} times and always becomes ${modpow(BigInt(rep),K.e,K.n)}. An eavesdropper can spot that pattern, which is one reason raw RSA like this is never used in practice.`:'';
+      if(!bytes.length){$('powTitle').textContent='';$('powRows').innerHTML='';return}
+      const m=bytes[sel],bits=K.e.toString(2);let r=1n;
+      $('powTitle').textContent=`${m}^${K.e} mod ${K.n}, where e = ${bits} in binary`;
+      $('powRows').innerHTML=[...bits].map(b=>{const s=r*r%K.n;let row=`<td>${b}</td><td>${r}² → ${s}</td>`;r=s;
+        if(b==='1'){const t=r*m%K.n;row+=`<td>${r} × ${m} → ${t}</td>`;r=t}else row+='<td>skip</td>';return`<tr>${row}</tr>`}).join('');
+    };
+    $('msg').addEventListener('input',()=>{updateEnc();cipherToDec()});
+    const pick=t=>{const r=t.closest('tr.pick');if(!r)return;sel=+r.dataset.i;updateEnc();$('encRows').children[sel].focus({preventScroll:true})};
+    $('encRows').addEventListener('click',e=>pick(e.target));
+    $('encRows').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e.target)}});
+    const cipherToDec=()=>{$('cIn').value=cipher.join(' ');updateDec()};
+    $('toDec').addEventListener('click',()=>{cipherToDec();go('decrypt')});
+
+    /* ---------- 3 decrypt ---------- */
+    const updateDec=()=>{if(!K)return;
+      const parts=$('cIn').value.split(/[\s,]+/).filter(Boolean),d=num($('dTry').value);
+      const cs=parts.map(s=>/^\d{1,80}$/.test(s)?BigInt(s):null);
+      const err=d===null?'d must be a whole number.':cs.includes(null)?'The ciphertext can only contain numbers.':cs.some(c=>c>=K.n)?`Every ciphertext number must be smaller than n = ${K.n}.`:cs.length>400?'That is too long. Use 400 numbers or fewer.':'';
+      if(err){say('decMsg',err,'bad');$('mOut').textContent='';$('decRows').innerHTML='';return}
+      const ms=cs.map(c=>modpow(c,d,K.n));
+      $('decRows').innerHTML=ms.map((m,i)=>`<tr><td>${cs[i]}</td><td>${m}</td><td>${esc(byteName(m))}</td></tr>`).join('');
+      $('mOut').textContent=ms.every(m=>m<256n)?dec.decode(new Uint8Array(ms.map(Number))):ms.map(m=>m>31n&&m<127n?String.fromCharCode(Number(m)):'\u25A1').join('');
+      if(!cs.length)say('decMsg','Paste some ciphertext, or encrypt a message in step 2.');
+      else if(d===K.d)say('decMsg','This is the real private key.','good');
+      else if(ms.every((m,i)=>m===modpow(cs[i],K.d,K.n)))say('decMsg','Not your d, but it gives the same result. Some other exponents are equivalent.','good');
+      else say('decMsg','Wrong d. The numbers come out as nonsense, and nothing tells you how close you were.','bad');
+    };
+    ['cIn','dTry'].forEach(i=>$(i).addEventListener('input',updateDec));
+    $('dWrong').addEventListener('click',()=>{$('dTry').value=K.d+1n;updateDec()});
+    $('dRight').addEventListener('click',()=>{$('dTry').value=K.d;updateDec()});
+
+    /* ---------- 4 sign ---------- */
+    const hash=async s=>{const h=new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s)));return[...h].map(b=>b.toString(16).padStart(2,'0')).join('')};
+    let signRun=0,verRun=0;
+    const updateSign=async()=>{if(!K||!crypto.subtle)return;const run=++signRun,k=K,h=await hash($('sMsg').value);if(run!==signRun)return;
+      const m=BigInt('0x'+h)%k.n;sig=modpow(m,k.d,k.n);
+      $('signEq').innerHTML=[['SHA-256',h,'Fingerprint of the message.'],['h',`${m}`,'The fingerprint mod n, so it fits this small key.'],['s',`${m}^${k.d} mod ${k.n} = ${sig}`,'The signature: h raised to the private exponent.']].map(r=>`<dt>${r[0]}</dt><dd>${r[1]}<small>${r[2]}</small></dd>`).join('');
+      $('sigNote').textContent=bitlen(k.n)<32?`With n = ${k.n}, about 1 in ${k.n} altered messages would still pass by luck. Real keys keep the whole hash and add padding, so that never happens in practice.`:'Real signatures keep the whole hash and add padding instead of reducing it mod n.';
+      resetReceived()};
+    const resetReceived=()=>{$('rMsg').value=$('sMsg').value;$('rSig').value=sig;verify()};
+    const verify=async()=>{if(!K||!crypto.subtle)return;const run=++verRun,k=K,s=/^\d{1,80}$/.test($('rSig').value.trim())?BigInt($('rSig').value.trim()):null,h=await hash($('rMsg').value);if(run!==verRun)return;
+      const want=BigInt('0x'+h)%k.n,v=$('verdict');
+      if(s===null||s>=k.n){v.className='verdict bad';v.textContent='The signature must be a number smaller than n.';return}
+      const got=modpow(s,k.e,k.n),ok=got===want;v.className='verdict '+(ok?'good':'bad');
+      v.innerHTML=`${ok?'Valid signature':'Invalid: the message or signature was changed'}<small>Signature raised to e: ${s}^${k.e} mod ${k.n} = ${got}</small><small>Hash of the received message mod n: ${want}</small>`};
+    $('sMsg').addEventListener('input',updateSign);
+    ['rMsg','rSig'].forEach(i=>$(i).addEventListener('input',verify));
+    $('tamper').addEventListener('click',()=>{const t=$('rMsg').value;$('rMsg').value=/\d/.test(t)?t.replace(/\d/,'9$&'):t+'!';verify()});
+    $('resetSig').addEventListener('click',resetReceived);
+    if(!crypto.subtle){$('verdict').className='verdict bad';$('verdict').textContent='Signing needs the browser crypto API, which only works over HTTPS.';$('noSubtle').hidden=false;$('gen').disabled=true}
+
+    /* ---------- 5 crack ---------- */
+    let worker=null,tick=null,cracked=0;
+    const time=ms=>ms<1?'under 1 ms':ms<1000?Math.round(ms)+' ms':(ms/1000).toFixed(1)+' s';
+    const stop=()=>{worker?.terminate();worker=null;clearInterval(tick);$('crackStop').hidden=true;$('crackMine').disabled=$('crackNew').disabled=false};
+    const crack=(n,e)=>{stop();const url=URL.createObjectURL(new Blob([$('math').textContent+';onmessage=m=>{const t=performance.now(),p=rho(m.data);postMessage({p,ms:performance.now()-t})}']));
+      worker=new Worker(url);URL.revokeObjectURL(url);
+      const t0=performance.now(),size=bitlen(n);$('crackStop').hidden=false;$('crackMine').disabled=$('crackNew').disabled=true;
+      const upd=()=>say('crackMsg',`Factoring ${n} (${size} bits), ${((performance.now()-t0)/1000).toFixed(1)} s so far`);upd();tick=setInterval(upd,200);
+      worker.onerror=()=>{stop();say('crackMsg','The attack failed to run in this browser.','bad')};
+      worker.onmessage=({data:{p,ms}})=>{stop();const q=n/p,d=euclid((p-1n)*(q-1n),e).d;
+        if(!cracked++)$('crackRows').innerHTML='';
+        $('crackRows').insertAdjacentHTML('afterbegin',`<tr><td>${size} bits</td><td>p = ${p}<br>q = ${q}<br>d = ${d}</td><td>${time(ms)}</td></tr>`);
+        say('crackMsg',`Broken. The private key is d = ${d}`,'bad')};
+      worker.postMessage(n)};
+    $('crackMine').addEventListener('click',()=>crack(K.n,K.e));
+    $('crackNew').addEventListener('click',()=>{const b=+$('bits').value/2,e=65537n;let p,q;do{p=randPrime(b);q=randPrime(b)}while(p===q||gcd(e,(p-1n)*(q-1n))!==1n);crack(p*q,e)});
+    $('crackStop').addEventListener('click',()=>{stop();say('crackMsg','Stopped before finding the factors.')});
+
+    /* ---------- 6 real ---------- */
+    let real=null,realC=null;
+    const b64=buf=>btoa(String.fromCharCode(...new Uint8Array(buf)));
+    const fromJwk=s=>BigInt('0x'+[...atob(s.replace(/-/g,'+').replace(/_/g,'/'))].map(c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join(''));
+    const short=x=>{const s=x.toString();return s.length>44?`${s.slice(0,20)}…${s.slice(-20)} (${s.length} digits)`:s};
+    $('gen').addEventListener('click',async()=>{$('gen').disabled=true;say('genMsg','Searching for two 1024-bit primes');
+      try{const t=performance.now();
+        const k=await crypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['encrypt','decrypt']);
+        const ms=performance.now()-t,j=await crypto.subtle.exportKey('jwk',k.privateKey),pk=await crypto.subtle.exportKey('pkcs8',k.privateKey);
+        const [n,e,d,p,q]=['n','e','d','p','q'].map(x=>fromJwk(j[x]));
+        real={k,pem:`-----BEGIN PRIVATE KEY-----\n${b64(pk).match(/.{1,64}/g).join('\n')}\n-----END PRIVATE KEY-----\n`};realC=null;
+        $('realEq').innerHTML=[['p',p,'Secret'],['q',q,'Secret'],['n',n,'Public'],['e',e,'Public'],['d',d,'Secret']].map(r=>`<dt>${r[0]}</dt><dd>${short(r[1])}<small>${r[2]}</small></dd>`).join('');
+        const c=modpow(42n,e,n),ok=p*q===n&&modpow(c,d,n)===42n;
+        $('realCheck').textContent=ok?'Checked with the same code as steps 1 to 3: p × q equals n, and 42 encrypted with e then decrypted with d gives 42 again.':'The key did not pass this page\'s own check.';
+        $('realUse').hidden=$('realKey').hidden=$('terminal').hidden=false;
+        $('rc').textContent='Not encrypted yet.';$('rDec').disabled=$('dlMsg').disabled=true;say('realMsg','');
+        $('gen').textContent='Generate another key';say('genMsg',`Done in ${time(ms)}.`,'good');
+      }catch(x){say('genMsg','Key generation failed: '+x.message,'bad')}
+      $('gen').disabled=false});
+    $('rEnc').addEventListener('click',async()=>{const m=enc.encode($('rm').value);
+      if(m.length>190)return say('realMsg',`That is ${m.length} bytes. A 2048-bit key with this padding fits 190 at most. For longer data, RSA encrypts a random AES key and AES encrypts the data.`,'bad');
+      realC=await crypto.subtle.encrypt({name:'RSA-OAEP'},real.k.publicKey,m);
+      $('rc').textContent=b64(realC);$('rDec').disabled=$('dlMsg').disabled=false;say('realMsg','Encrypted with the public key.','good')});
+    $('rDec').addEventListener('click',async()=>{const m=await crypto.subtle.decrypt({name:'RSA-OAEP'},real.k.privateKey,realC);say('realMsg','Decrypted: '+dec.decode(m),'good')});
+    const save=(name,data)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+    $('dlKey').addEventListener('click',()=>save('private.pem',real.pem));
+    $('dlMsg').addEventListener('click',()=>save('message.bin',realC));
+
+    /* ---------- shared clicks ---------- */
+    const go=h=>{if(location.hash==='#'+h)route();else location.hash=h};
+    document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
+      if(b.dataset.go)go(b.dataset.go);
+      if(b.dataset.e){$('e').value=b.dataset.e;updateKeys()}
+      if(b.dataset.rand){const bits=+b.dataset.rand;let p,q,es;
+        do{p=randPrime(bits);q=randPrime(bits);es=[65537n,257n,17n,7n,5n,3n].filter(x=>x<(p-1n)*(q-1n)&&gcd(x,(p-1n)*(q-1n))===1n);if(bits===8)es=es.filter(x=>x<100n)}while(p===q||!es.length);
+        $('p').value=p;$('q').value=q;$('e').value=es[0];updateKeys()}
+      if(b.dataset.copy)navigator.clipboard.writeText($(b.dataset.copy).textContent).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)}).catch(()=>{b.textContent='Copy failed'});
+    });
+    updateKeys();route();
+    </script>
+    </body></html>

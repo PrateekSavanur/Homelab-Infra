@@ -1,0 +1,15 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: k8s-guide
+  namespace: k8s-guide
+spec:
+  ingressClassName: traefik
+  rules:
+  - host: k8s.prateeksavanur.dev
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service: {name: k8s-guide, port: {number: 80}}

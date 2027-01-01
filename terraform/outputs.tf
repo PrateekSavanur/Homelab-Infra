@@ -43,6 +43,10 @@ output "ansible_inventory_hint" {
       hosts:
         adguard:
           ansible_host: ${var.adguard_ip}
+    remote_servers:
+      hosts:
+        remote-connection-server:
+          ansible_host: ${var.remote_server_ip}
   EOT
 }
 

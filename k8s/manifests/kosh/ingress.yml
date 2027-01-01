@@ -1,0 +1,22 @@
+# LAN + Tailscale only: home.prateeksavanur.dev has no public DNS and is NOT routed
+# through the Cloudflare Tunnel. Keep it that way — this is personal finance data.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kosh
+  namespace: kosh
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: kosh.home.prateeksavanur.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kosh
+                port:
+                  number: 80
