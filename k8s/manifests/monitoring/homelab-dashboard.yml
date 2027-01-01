@@ -353,89 +353,85 @@ data:
                             "text": "DeployGuard",
                             "index": 4
                           },
-                          "homelert": {
-                            "text": "Homelert",
-                            "index": 5
-                          },
                           "home page": {
                             "text": "Home page",
-                            "index": 6
+                            "index": 5
                           },
                           "immich": {
                             "text": "Immich",
-                            "index": 7
+                            "index": 6
                           },
                           "jellyfin": {
                             "text": "Jellyfin",
-                            "index": 8
+                            "index": 7
                           },
                           "k8s-guide": {
                             "text": "k8s guide",
-                            "index": 9
+                            "index": 8
                           },
                           "kosh": {
                             "text": "Kosh",
-                            "index": 10
+                            "index": 9
                           },
                           "opencloud": {
                             "text": "OpenCloud",
-                            "index": 11
+                            "index": 10
                           },
                           "portfolio": {
                             "text": "Portfolio",
-                            "index": 12
+                            "index": 11
                           },
                           "tg-jellyfin-sync": {
                             "text": "Jellyfin importer",
-                            "index": 13
+                            "index": 12
                           },
                           "vaultwarden": {
                             "text": "Vaultwarden",
-                            "index": 14
+                            "index": 13
                           },
                           "world-brief": {
                             "text": "World Brief",
-                            "index": 15
+                            "index": 14
                           },
                           "monitoring": {
                             "text": "Monitoring",
-                            "index": 16
+                            "index": 15
                           },
                           "homelab": {
                             "text": "Jellyfin + home page",
-                            "index": 17
+                            "index": 16
                           },
                           "metallb-system": {
                             "text": "Networking (MetalLB)",
-                            "index": 18
+                            "index": 17
                           },
                           "kube-system": {
                             "text": "Kubernetes itself",
-                            "index": 19
+                            "index": 18
                           },
                           "traefik": {
                             "text": "Traefik",
-                            "index": 20
+                            "index": 19
                           },
                           "website": {
                             "text": "Portfolio",
-                            "index": 21
+                            "index": 20
                           },
                           "cert-manager": {
                             "text": "Certificates",
-                            "index": 22
+                            "index": 21
                           },
                           "k3s-master-1": {
                             "text": "Master",
-                            "index": 23
+                            "index": 22
                           },
                           "k3s-worker-1": {
                             "text": "Worker 1",
-                            "index": 24
+                            "index": 23
                           },
                           "k3s-worker-2": {
                             "text": "Worker 2",
-                            "index": 25
+                            "index": 24
                           }
                         }
                       }
@@ -673,18 +669,6 @@ data:
                   {
                     "id": "displayName",
                     "value": "DeployGuard"
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "homelert"
-                },
-                "properties": [
-                  {
-                    "id": "displayName",
-                    "value": "Homelert"
                   }
                 ]
               },
@@ -1056,18 +1040,6 @@ data:
                   {
                     "id": "displayName",
                     "value": "DeployGuard"
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "homelert"
-                },
-                "properties": [
-                  {
-                    "id": "displayName",
-                    "value": "Homelert"
                   }
                 ]
               },
@@ -1450,18 +1422,6 @@ data:
                   {
                     "id": "displayName",
                     "value": "DeployGuard"
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "homelert"
-                },
-                "properties": [
-                  {
-                    "id": "displayName",
-                    "value": "Homelert"
                   }
                 ]
               },
@@ -1864,18 +1824,6 @@ data:
                   {
                     "matcher": {
                       "id": "byName",
-                      "options": "homelert"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Homelert"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
                       "options": "home page"
                     },
                     "properties": [
@@ -2230,18 +2178,6 @@ data:
                   {
                     "matcher": {
                       "id": "byName",
-                      "options": "homelert"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Homelert"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
                       "options": "home page"
                     },
                     "properties": [
@@ -2590,18 +2526,6 @@ data:
                       {
                         "id": "displayName",
                         "value": "DeployGuard"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "homelert"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Homelert"
                       }
                     ]
                   },
@@ -2978,18 +2902,6 @@ data:
                   {
                     "matcher": {
                       "id": "byName",
-                      "options": "homelert"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Homelert"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
                       "options": "home page"
                     },
                     "properties": [
@@ -3337,18 +3249,6 @@ data:
                       {
                         "id": "displayName",
                         "value": "DeployGuard"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "homelert"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Homelert"
                       }
                     ]
                   },
@@ -3719,18 +3619,6 @@ data:
                   {
                     "matcher": {
                       "id": "byName",
-                      "options": "homelert"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Homelert"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
                       "options": "home page"
                     },
                     "properties": [
@@ -4077,18 +3965,6 @@ data:
                       {
                         "id": "displayName",
                         "value": "DeployGuard"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "homelert"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Homelert"
                       }
                     ]
                   },
@@ -4493,18 +4369,6 @@ data:
                   {
                     "id": "displayName",
                     "value": "DeployGuard"
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "homelert"
-                },
-                "properties": [
-                  {
-                    "id": "displayName",
-                    "value": "Homelert"
                   }
                 ]
               },

@@ -17,7 +17,7 @@ k3s cluster services (MetalLB range 192.168.68.200–220)
 ├── cert-manager — TLS certificates
 ├── Jellyfin     — media server  (https://jellyfin.home.prateeksavanur.dev)
 ├── Website      — nginx site    (https://www.home.prateeksavanur.dev)
-├── Homelert     — alerting → Telegram (https://homelert.home.prateeksavanur.dev, ArgoCD-managed)
+├── Grafana      — metrics, logs and alerts → Telegram (https://grafana.home.prateeksavanur.dev, ArgoCD-managed)
 ├── DeployGuard  — deployment tracking (https://deployguard.home.prateeksavanur.dev, ArgoCD-managed)
 ├── Vaultwarden  — password manager   (https://vault.home.prateeksavanur.dev, ArgoCD-managed, LAN/Tailscale only)
 ├── Kosh         — personal finance   (https://kosh.home.prateeksavanur.dev, kubectl-applied, LAN/Tailscale only)
@@ -131,7 +131,7 @@ kubectl -n homelab get pods,svc,ingress
 |-----------------|---------------------------------------|--------------------------------|
 | Jellyfin        | https://jellyfin.home.prateeksavanur.dev         | Media server |
 | Website         | https://www.home.prateeksavanur.dev              | Replace nginx ConfigMap with your site |
-| Homelert        | https://homelert.home.prateeksavanur.dev         | Alert dashboard — deployed by ArgoCD from the homelert repo |
+| Grafana         | https://grafana.home.prateeksavanur.dev          | Metrics, logs and alerts — password: `grafana_admin_password` |
 | DeployGuard     | https://deployguard.home.prateeksavanur.dev      | Deployment history & health — password: `deployguard_admin_password` |
 | Vaultwarden     | https://vault.home.prateeksavanur.dev            | Passwords & API keys — Bitwarden apps, LAN/Tailscale only |
 | Kosh            | https://kosh.home.prateeksavanur.dev             | Finance tracker — sign in with `KOSH_TOKEN`, LAN/Tailscale only |
@@ -168,19 +168,15 @@ in `hosts.yml`, applied by `playbooks/06-tunnel.yml`). Then, in the Tailscale ad
 
 ---
 
-## Homelert (alerts)
+## Alerts (Grafana → Telegram)
 
-Homelert lives in its own repo (`homelert_repo_url`); ArgoCD syncs its `kubernetes/` folder
-via `k8s/apps/homelert.yml`. Only the Secret is created here, by `playbooks/05-argocd.yml`:
+Grafana watches the apps, servers, sites and logs, and sends problems to Telegram. The rules, message
+template and contact point are in `k8s/manifests/monitoring/homelab-alerts.yml`.
 
-1. Fill in `homelert_telegram_bot_token` / `homelert_telegram_chat_id` (and optionally the
-   `homelert_proxmox_*` vars) in `ansible/inventory/group_vars/k3s_cluster.yml`
+1. Fill in `telegram_bot_token` / `telegram_chat_id` in `ansible/inventory/group_vars/k3s_cluster.yml`
 2. `ansible-playbook playbooks/05-argocd.yml`
 
-Images are built by GitHub Actions in the homelert repo (`.github/workflows/deploy.yml`), which
-pins the new tag in `kubernetes/deployment.yaml` — ArgoCD rolls it out automatically.
-
-Webhooks from inside the cluster: `http://homelert.homelert.svc.cluster.local/webhook/<source>`
+DeployGuard uses the same bot for failed deployments.
 
 ---
 
@@ -195,7 +191,7 @@ Argo CD sync ──(Notifications webhook)──▶ DeployGuard ──▶ health
                                                │
                      failed / rolled back / unhealthy / down
                                                ▼
-                               Homelert (rule "DeployGuard") ──▶ Telegram
+                                           Telegram
 ```
 
 Setup (secrets are generated into `group_vars/k3s_cluster.yml`, which stays out of git):
@@ -365,7 +361,6 @@ homelab/
         ├── k3s_worker/        # k3s agent, HDD format+mount, node labels
         ├── adguard/           # AdGuard Home binary + config
         ├── k3s_apps/          # Jellyfin + website manifests
-        ├── homelert/          # homelert-secrets (Telegram/Proxmox) for the ArgoCD-managed app
         ├── deployguard/       # deployguard-secrets + argocd-notifications-secret
         └── vaultwarden/       # vaultwarden-secrets (admin token) for the ArgoCD-managed app
 ```

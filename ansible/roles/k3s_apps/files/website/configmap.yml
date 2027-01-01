@@ -68,10 +68,9 @@ data:
         ["chartdeck", "📈", "ChartDeck", "Trading charts", "chartdeck" + D],
       ],
       "Running the homelab": [
-        ["homelert", "🔔", "Homelert", "Alerts, logs and restarts", "homelert" + D],
         ["deployguard", "🚀", "DeployGuard", "Deployment history", "deployguard" + D],
         ["argocd", "🐙", "Argo CD", "Deploys from Git", "argocd" + D],
-        ["grafana", "📊", "Grafana", "Metrics and logs", "grafana" + D],
+        ["grafana", "📊", "Grafana", "Metrics, logs and alerts", "grafana" + D],
         ["adguard", "🛡️", "AdGuard Home", "DNS and ad blocking", "http://adguard" + D],
       ],
       "Public sites": [
@@ -124,7 +123,6 @@ data:
       /status/world-brief http://world-brief.world-brief.svc.cluster.local/;
       /status/kosh        http://kosh.kosh.svc.cluster.local/;
       /status/chartdeck   http://web.chartdeck.svc.cluster.local/;
-      /status/homelert    http://homelert.homelert.svc.cluster.local/health;
       /status/deployguard http://deployguard.deployguard.svc.cluster.local/health;
       /status/argocd      http://argocd-server.argocd.svc.cluster.local/healthz;
       /status/grafana     http://kps-grafana.monitoring.svc.cluster.local/api/health;
