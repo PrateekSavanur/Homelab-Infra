@@ -1,3 +1,6 @@
+# Dashboard at https://home.prateeksavanur.dev
+# The files are mounted with subPath, so after applying a change run:
+#   kubectl -n homelab rollout restart deployment/website
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -8,37 +11,140 @@ data:
     <!DOCTYPE html>
     <html lang="en">
     <head>
-      <meta charset="UTF-8" />
-      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-      <title>My Homelab</title>
-      <style>
-        body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0;
-               display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
-        .card { background: #1e293b; border-radius: 12px; padding: 2rem 3rem; text-align: center; }
-        h1 { color: #38bdf8; margin-bottom: 0.5rem; }
-        a { color: #38bdf8; text-decoration: none; }
-        a:hover { text-decoration: underline; }
-        ul { list-style: none; padding: 0; }
-        li { margin: 0.5rem 0; }
-      </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Homelab</title>
+    <meta name="color-scheme" content="dark light">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23163a36'/><path d='M7 16 16 8l9 8v9H7z' fill='%235fd0b5'/></svg>">
+    <style>
+    :root{--bg:#f3f6f5;--panel:#fff;--line:#d9e1df;--text:#14211f;--muted:#566663;--accent:#0c7a66;--ok:#178a5c;--bad:#c9342f;--wait:#9aa8a5}
+    @media (prefers-color-scheme:dark){:root{--bg:#0d1413;--panel:#151f1d;--line:#24322f;--text:#e6efed;--muted:#93a5a1;--accent:#5fd0b5;--ok:#45cf94;--bad:#ff6f66;--wait:#4d5d5a}}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif}
+    main{max-width:1080px;margin:0 auto;padding:40px 20px 60px}
+    header{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+    h1{margin:0;font-size:30px;letter-spacing:-.02em}
+    #summary{margin:4px 0 0;color:var(--muted)}
+    #summary.bad{color:var(--bad)}
+    #q{width:280px;max-width:100%;padding:10px 14px;font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+    :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    h2{margin:34px 0 12px;font-size:15px;color:var(--muted);font-weight:600}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:12px}
+    .app{display:grid;grid-template-columns:40px minmax(0,1fr) 10px;gap:12px;align-items:center;padding:14px;color:inherit;text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+    .app:hover{border-color:var(--accent)}
+    .app i{font-style:normal;font-size:25px;text-align:center}
+    .app b{display:block;font-weight:600}
+    .app small{display:block;color:var(--muted);font-size:13px}
+    .dot{width:10px;height:10px;border-radius:50%;background:var(--wait)}
+    .up .dot{background:var(--ok)}
+    .down{border-color:var(--bad)}
+    .down .dot{background:var(--bad);border-radius:2px}
+    footer{margin-top:38px;color:var(--muted);font-size:13px}
+    [hidden]{display:none!important}
+    </style>
     </head>
     <body>
-      <div class="card">
-        <h1>My Homelab</h1>
-        <p>Running on k3s + Proxmox</p>
-        <ul>
-          <li><a href="https://jellyfin.home.prateeksavanur.dev">🎬 Jellyfin</a></li>
-          <li><a href="http://adguard.home.prateeksavanur.dev:3000">🛡️ AdGuard Home</a></li>
-        </ul>
-      </div>
+    <main>
+    <header>
+      <div><h1>Homelab</h1><p id="summary" role="status">Checking services…</p></div>
+      <input id="q" type="search" placeholder="Find an app, Enter to open" aria-label="Find an app" autocomplete="off" autofocus>
+    </header>
+    <div id="apps"></div>
+    <p id="none" hidden>No app matches that.</p>
+    <footer>Also running: tg-jellyfin-sync, which copies Telegram uploads into Jellyfin.</footer>
+    </main>
+    <script>
+    // To add an app: add a line here, and a matching /status/<id> line in nginx.conf below.
+    const D = ".home.prateeksavanur.dev";
+    const APPS = {
+      "Everyday": [
+        ["jellyfin", "🎬", "Jellyfin", "Movies and shows", "jellyfin" + D],
+        ["immich", "📷", "Immich", "Photos", "immich" + D],
+        ["opencloud", "☁️", "OpenCloud", "Files", "cloud" + D],
+        ["vaultwarden", "🔐", "Vaultwarden", "Passwords", "vault" + D],
+        ["burndown", "📝", "Burndown", "Log and journal", "burndown" + D],
+        ["world-brief", "📰", "World Brief", "Daily news", "brief" + D],
+        ["kosh", "💰", "Kosh", "Personal finance", "kosh" + D],
+        ["chartdeck", "📈", "ChartDeck", "Trading charts", "chartdeck" + D],
+      ],
+      "Running the homelab": [
+        ["homelert", "🔔", "Homelert", "Alerts, logs and restarts", "homelert" + D],
+        ["deployguard", "🚀", "DeployGuard", "Deployment history", "deployguard" + D],
+        ["argocd", "🐙", "Argo CD", "Deploys from Git", "argocd" + D],
+        ["grafana", "📊", "Grafana", "Metrics and logs", "grafana" + D],
+        ["adguard", "🛡️", "AdGuard Home", "DNS and ad blocking", "http://adguard" + D],
+      ],
+      "Public sites": [
+        ["portfolio", "👤", "Portfolio", "prateeksavanur.dev", "prateeksavanur.dev"],
+        ["k8s-guide", "📘", "k8s guide", "Kubernetes notes", "k8s.prateeksavanur.dev"],
+      ],
+    };
+    const $ = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)];
+    $("#apps").innerHTML = Object.entries(APPS).map(([group, list]) => `<section><h2>${group}</h2><div class="grid">${list.map(
+      ([id, icon, name, about, host]) => `<a class="app" target="_blank" rel="noopener" id="app-${id}" href="${host.includes("://") ? host : "https://" + host}"><i aria-hidden="true">${icon}</i><span><b>${name}</b><small>${about}</small></span><span class="dot" role="img" aria-label="Checking"></span></a>`).join("")}</div></section>`).join("");
+
+    async function check(){
+      const ids = Object.values(APPS).flat().map(a => [a[0], a[2]]);
+      const res = await Promise.all(ids.map(async ([id, name]) => {
+        let ok = false;
+        try { ok = (await fetch("/status/" + id, {cache: "no-store", signal: AbortSignal.timeout(8000)})).ok; } catch {}
+        const el = $("#app-" + id), label = ok ? "Up" : "Not responding";
+        el.classList.toggle("up", ok); el.classList.toggle("down", !ok);
+        el.querySelector(".dot").setAttribute("aria-label", label); el.title = label;
+        return ok ? null : name;
+      }));
+      const down = res.filter(Boolean);
+      $("#summary").textContent = down.length ? "Not responding: " + down.join(", ") : `All ${ids.length} services are up`;
+      $("#summary").classList.toggle("bad", down.length > 0);
+    }
+    check();
+    setInterval(() => { if (!document.hidden) check(); }, 60000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+
+    const shown = () => all(".app").filter(a => !a.hidden);
+    $("#q").addEventListener("input", e => {
+      const q = e.target.value.trim().toLowerCase();
+      all(".app").forEach(a => a.hidden = !a.textContent.toLowerCase().includes(q));
+      all("section").forEach(s => s.hidden = !s.querySelector(".app:not([hidden])"));
+      $("#none").hidden = shown().length > 0;
+    });
+    $("#q").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.value.trim() && shown()[0]) shown()[0].click(); });
+    </script>
     </body>
     </html>
   nginx.conf: |
+    # Health address of each app, used by the dashboard's status dots
+    map $uri $probe {
+      default             "";
+      /status/jellyfin    http://jellyfin.homelab.svc.cluster.local:8096/health;
+      /status/immich      http://immich-server.immich.svc.cluster.local:2283/api/server/ping;
+      /status/opencloud   http://opencloud.opencloud.svc.cluster.local:9200/;
+      /status/vaultwarden http://vaultwarden.vaultwarden.svc.cluster.local/alive;
+      /status/burndown    http://burndown.burndown.svc.cluster.local/healthz;
+      /status/world-brief http://world-brief.world-brief.svc.cluster.local/;
+      /status/kosh        http://kosh.kosh.svc.cluster.local/;
+      /status/chartdeck   http://web.chartdeck.svc.cluster.local/;
+      /status/homelert    http://homelert.homelert.svc.cluster.local/health;
+      /status/deployguard http://deployguard.deployguard.svc.cluster.local/health;
+      /status/argocd      http://argocd-server.argocd.svc.cluster.local/healthz;
+      /status/grafana     http://kps-grafana.monitoring.svc.cluster.local/api/health;
+      /status/portfolio   http://portfolio.website.svc.cluster.local/;
+      /status/k8s-guide   http://k8s-guide.k8s-guide.svc.cluster.local/;
+      /status/adguard     http://192.168.68.50/login.html;
+    }
     server {
       listen 80;
       root /usr/share/nginx/html;
       index index.html;
+      # Cluster DNS. Looked up per request, so a missing app can't stop nginx starting.
+      resolver 10.43.0.10 valid=30s ipv6=off;
       location / {
         try_files $uri $uri/ /index.html;
+      }
+      location /status/ {
+        if ($probe = "") { return 404; }
+        proxy_pass $probe;
+        proxy_connect_timeout 3s;
+        proxy_read_timeout 5s;
       }
     }
